@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Gym Builder</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d0f12;color:#e8e8e8;font-family:'Outfit',sans-serif;min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;inset:0;background:radial-gradient(ellipse 70% 35% at 50% 0%,#111820,#0d0f12 55%);pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;max-width:700px;margin:0 auto;padding:0 16px 80px}
+
+/* ── NAV TABS ── */
+.nav{display:flex;gap:4px;padding:16px 0 0;margin-bottom:24px;border-bottom:1px solid rgba(255,255,255,.07)}
+.nav-tab{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;color:#555;padding:8px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;background:none;border-top:none;border-left:none;border-right:none}
+.nav-tab.active{color:#e8e8e8;border-bottom-color:#4a9ce8}
+
+/* ── HEADER ── */
+.header{text-align:center;padding:32px 0 16px}
+.logo-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px}
+.logo-mark{font-size:24px;color:#4a9ce8;line-height:1}
+.logo-text{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;letter-spacing:.2em;color:#fff}
+.sub{color:#555;font-size:11px;letter-spacing:.1em}
+
+/* ── GYM TOGGLE ── */
+.gym-toggle{display:flex;gap:8px;justify-content:center;margin-bottom:24px}
+.gym-btn{display:flex;align-items:center;gap:8px;padding:10px 20px;border:1px solid rgba(255,255,255,.1);border-radius:100px;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s;background:rgba(255,255,255,.03);color:#777}
+.gym-btn.active{border-color:#4a9ce8;background:rgba(74,156,232,.12);color:#e8e8e8}
+.gym-btn span{font-size:16px}
+
+/* ── PLAN BAR ── */
+.plan-bar{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px;margin-bottom:20px}
+.plan-bar-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.plan-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.15em;color:#555}
+.plan-next{font-size:14px;font-weight:600;color:#f0f0f0}
+.plan-week-row{display:flex;gap:6px}
+.plan-day{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.08);transition:background .3s}
+.plan-day.done{background:#4a9ce8}
+.plan-day.today{background:#7ec8a0;animation:pulse 2s infinite}
+.plan-day.skipped{background:rgba(255,255,255,.04)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* ── SECTION LABEL ── */
+.section-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.2em;color:#555;margin:0 0 12px}
+
+/* ── TEMPLATE GRID ── */
+.template-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+.template-btn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px;border:1px solid rgba(255,255,255,.07);border-radius:11px;cursor:pointer;transition:all .2s;text-align:left;background:rgba(255,255,255,.022)}
+.t-icon{font-size:16px;line-height:1}
+.t-label{font-weight:600;font-size:13px;color:#f0f0f0}
+.t-desc{font-size:10px;color:#666;line-height:1.4}
+.mode-row{display:flex;gap:6px;margin-bottom:24px;flex-wrap:wrap}
+.mode-pill{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.05em;border:1px solid rgba(255,255,255,.08);border-radius:100px;padding:4px 12px;cursor:pointer;transition:all .15s;background:transparent;color:#666}
+.mode-pill.active{background:rgba(255,255,255,.1);color:#e0e0e0;border-color:rgba(255,255,255,.2)}
+
+/* ── WORKOUT HEADER ── */
+.workout-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.workout-meta{color:#888;font-size:12px;margin-top:3px}
+.shuffle-btn{font-family:'Space Mono',monospace;font-size:11px;color:#4a9ce8;background:rgba(74,156,232,.1);border:1px solid rgba(74,156,232,.22);border-radius:8px;padding:7px 13px;cursor:pointer;letter-spacing:.04em;white-space:nowrap}
+.lock-hint{font-family:'Space Mono',monospace;font-size:10px;color:#555;letter-spacing:.04em;margin-top:4px}
+.filter-row{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
+.filter-pill{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.05em;border:1px solid rgba(255,255,255,.06);border-radius:100px;padding:3px 10px;cursor:pointer;transition:all .15s;background:transparent;color:#666}
+.filter-pill.active{background:rgba(255,255,255,.1);color:#f0f0f0;border-color:rgba(255,255,255,.18)}
+.hint-banner{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:9px;padding:9px 13px;margin-bottom:11px;font-size:11px;color:#666}
+#exercise-list{display:flex;flex-direction:column;gap:7px}
+
+/* ── EXERCISE CARD ── */
+.card{border:1px solid rgba(255,255,255,.06);border-radius:13px;overflow:hidden;transition:all .2s;animation:slideUp .3s ease both;background:rgba(255,255,255,.022)}
+.card.all-done{opacity:.36}
+.compound-badge{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.1em;color:#e8c44a;background:rgba(232,196,74,.12);border:1px solid rgba(232,196,74,.22);border-radius:3px;padding:2px 5px;margin-left:6px;vertical-align:middle}
+.card-top{display:flex;align-items:center;padding:11px 11px;gap:8px}
+.lock-btn{width:27px;height:27px;border-radius:7px;border:1.5px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .18s;background:transparent}
+.card-main{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+.dots-col{display:flex;flex-direction:column;gap:3px;flex-shrink:0}
+.dot{width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);transition:background .2s}
+.ex-name{font-weight:600;font-size:13px;color:#f0f0f0;line-height:1.2}
+.ex-meta{font-size:11px;color:#555;margin-top:2px;font-family:'Space Mono',monospace}
+.pr-badge{font-size:10px;color:#f0a060;margin-left:5px}
+.last-weight{color:#3a3a3a;margin-left:5px}
+.card-right{display:flex;align-items:center;gap:6px;flex-shrink:0;cursor:pointer}
+.type-tag{font-size:9px;font-weight:600;letter-spacing:.04em;border:1px solid;border-radius:4px;padding:2px 5px}
+.chevron{font-size:17px;color:#444;transition:transform .2s;display:inline-block;line-height:1}
+.chevron.open{transform:rotate(90deg)}
+.how-to{padding:0 11px 10px 46px;font-size:11px;color:#777;line-height:1.65}
+.locked-badge{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.08em;padding:0 11px 8px 46px}
+.expanded{padding:0 11px 12px;display:flex;flex-direction:column;gap:8px}
+.muscle-row{display:flex;align-items:center;gap:8px}
+.muscle-label{font-family:'Space Mono',monospace;font-size:9px;color:#555;letter-spacing:.1em}
+.muscle-val{font-size:12px;font-weight:600}
+.notes-box{display:flex;align-items:flex-start;gap:7px;background:rgba(255,255,255,.03);border-radius:8px;padding:9px 11px}
+.notes-text{font-size:12px;color:#aaa;line-height:1.5}
+.set-header,.set-row{display:grid;grid-template-columns:26px 1fr 1fr 34px;gap:6px;align-items:center}
+.set-header{padding:0 2px;margin-bottom:2px}
+.set-header span{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.08em;color:#555;text-align:center}
+.set-row{border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:7px 6px;transition:all .2s;background:rgba(255,255,255,.02)}
+.set-num{font-family:'Space Mono',monospace;font-size:11px;color:#555;text-align:center;font-weight:700}
+.set-reps{font-size:12px;color:#bbb;text-align:center}
+.weight-input{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:#f0f0f0;font-size:14px;font-family:'Space Mono',monospace;padding:5px 4px;text-align:center;width:100%;outline:none;-moz-appearance:textfield}
+.weight-input::-webkit-inner-spin-button,.weight-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.set-check{width:26px;height:26px;border-radius:6px;border:1.5px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0 auto;transition:all .18s;background:transparent;font-size:10px;color:#fff;font-family:'Outfit',sans-serif}
+.set-progress{display:flex;align-items:center;gap:10px;margin-top:2px}
+.set-progress-track{flex:1;height:3px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden}
+.set-progress-fill{height:100%;border-radius:4px;transition:width .3s ease}
+.set-progress-label{font-family:'Space Mono',monospace;font-size:9px;color:#555;white-space:nowrap}
+
+/* ── CARDIO CARD ── */
+.cardio-card{border:1px solid rgba(126,200,160,.25);border-radius:13px;padding:14px 16px;margin-top:12px;background:rgba(126,200,160,.05)}
+.cardio-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cardio-icon{font-size:22px}
+.cardio-title{font-weight:700;font-size:14px;color:#7ec8a0}
+.cardio-sub{font-size:11px;color:#666;margin-top:2px}
+.cardio-options{display:flex;flex-direction:column;gap:7px}
+.cardio-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:9px;cursor:pointer;transition:all .2s;background:rgba(255,255,255,.02)}
+.cardio-opt.active{border-color:rgba(126,200,160,.4);background:rgba(126,200,160,.08)}
+.cardio-opt-icon{font-size:18px;flex-shrink:0}
+.cardio-opt-name{font-weight:600;font-size:13px;color:#e8e8e8}
+.cardio-opt-desc{font-size:11px;color:#666;margin-top:1px}
+.cardio-check{width:22px;height:22px;border-radius:6px;border:1.5px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;margin-left:auto;flex-shrink:0;font-size:10px;color:#fff;transition:all .2s}
+
+/* ── COMPLETE BANNER ── */
+.complete-banner{display:flex;align-items:center;gap:14px;border-radius:13px;padding:14px 16px;margin-top:14px}
+.complete-title{font-weight:700;font-size:14px}
+.complete-sub{font-size:12px;color:#777;margin-top:2px}
+
+/* ── PROGRESS TAB ── */
+.progress-section{margin-bottom:28px}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+.stat-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:14px 12px;text-align:center}
+.stat-val{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:#f0f0f0;line-height:1}
+.stat-label{font-size:11px;color:#555;margin-top:4px}
+.pr-list{display:flex;flex-direction:column;gap:6px;margin-bottom:20px}
+.pr-row{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:9px;padding:10px 14px}
+.pr-name{font-size:13px;font-weight:600;color:#f0f0f0;flex:1;min-width:0;margin-right:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-weight{font-family:'Space Mono',monospace;font-size:13px;color:#f0a060;font-weight:700}
+.pr-date{font-family:'Space Mono',monospace;font-size:10px;color:#555;margin-left:8px}
+.chart-wrap{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:14px;margin-bottom:16px}
+.chart-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;color:#555;margin-bottom:12px}
+.chart-select{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:#e8e8e8;font-size:12px;padding:5px 8px;margin-bottom:12px;width:100%;outline:none;font-family:'Outfit',sans-serif}
+.chart-select option{background:#1a1c20}
+canvas{width:100%!important;border-radius:6px}
+.history-list{display:flex;flex-direction:column;gap:5px}
+.history-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.03);border-radius:8px;font-size:12px}
+.history-date{font-family:'Space Mono',monospace;color:#555;font-size:10px}
+.history-type{color:#aaa}
+.history-sets{font-family:'Space Mono',monospace;color:#666;font-size:10px}
+.empty-state{text-align:center;padding:40px 20px;color:#555;font-size:13px}
+
+/* ── PLAN TAB ── */
+.plan-section{margin-bottom:24px}
+.week-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:20px}
+.week-day-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .2s}
+.week-day-card.done{border-color:rgba(74,156,232,.4);background:rgba(74,156,232,.08)}
+.week-day-card.today{border-color:rgba(126,200,160,.5);background:rgba(126,200,160,.1)}
+.week-day-card.rest{opacity:.4}
+.week-day-name{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.1em;color:#555;margin-bottom:4px}
+.week-day-type{font-size:11px;font-weight:600;color:#e8e8e8}
+.week-day-icon{font-size:16px;margin-bottom:2px}
+.phase-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;margin-bottom:12px}
+.phase-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.phase-num{font-family:'Space Mono',monospace;font-size:10px;color:#4a9ce8;letter-spacing:.1em}
+.phase-name{font-size:15px;font-weight:700;color:#f0f0f0}
+.phase-weeks{font-size:11px;color:#666;margin-top:2px}
+.phase-desc{font-size:12px;color:#888;line-height:1.6}
+.phase-targets{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.phase-target{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.06em;color:#7ec8a0;background:rgba(126,200,160,.1);border:1px solid rgba(126,200,160,.2);border-radius:4px;padding:3px 8px}
+.progress-ring-wrap{display:flex;flex-direction:column;align-items:center;margin-bottom:20px}
+.plan-progress-bar{width:100%;height:8px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden;margin-bottom:6px}
+.plan-progress-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,#4a9ce8,#7ec8a0);transition:width .5s ease}
+.plan-progress-label{font-family:'Space Mono',monospace;font-size:10px;color:#555}
+.adjust-btn{font-family:'Space Mono',monospace;font-size:10px;color:#4a9ce8;background:rgba(74,156,232,.1);border:1px solid rgba(74,156,232,.2);border-radius:7px;padding:7px 14px;cursor:pointer;letter-spacing:.04em}
+
+/* ── HISTORY DROPDOWN ── */
+.history-dropdown{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;margin-top:10px;overflow:hidden}
+.history-dropdown-header{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;cursor:pointer}
+.history-dropdown-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.15em;color:#555}
+.history-dropdown-chevron{font-size:14px;color:#555;transition:transform .2s}
+.history-dropdown-chevron.open{transform:rotate(90deg)}
+.history-dropdown-body{border-top:1px solid rgba(255,255,255,.06);padding:8px}
+.history-week{margin-bottom:8px}
+.history-week-label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.1em;color:#444;padding:4px 6px}
+.history-entry{display:flex;align-items:flex-start;gap:10px;padding:8px 8px;border-radius:8px;background:rgba(255,255,255,.03);margin-bottom:4px}
+.history-entry-icon{font-size:14px;flex-shrink:0;margin-top:1px}
+.history-entry-main{flex:1;min-width:0}
+.history-entry-label{font-size:12px;font-weight:600;color:#e0e0e0}
+.history-entry-date{font-family:'Space Mono',monospace;font-size:10px;color:#555;margin-top:2px}
+.history-entry-exercises{font-size:11px;color:#666;margin-top:4px;line-height:1.5}
+.history-empty{padding:16px;text-align:center;font-size:12px;color:#555}
+/* ── EXPORT / IMPORT ── */
+.data-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:16px;margin-bottom:20px}
+.data-card-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.15em;color:#555;margin-bottom:4px}
+.data-card-desc{font-size:12px;color:#777;margin-bottom:14px;line-height:1.6}
+.data-btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.data-btn{display:flex;align-items:center;gap:7px;padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s;border:1px solid}
+.data-btn.export{background:rgba(74,156,232,.12);border-color:rgba(74,156,232,.3);color:#4a9ce8}
+.data-btn.import{background:rgba(126,200,160,.1);border-color:rgba(126,200,160,.25);color:#7ec8a0}
+.data-btn.danger{background:rgba(232,100,74,.08);border-color:rgba(232,100,74,.2);color:#e8654a}
+.import-success{margin-top:10px;padding:9px 12px;background:rgba(126,200,160,.1);border:1px solid rgba(126,200,160,.25);border-radius:8px;font-size:12px;color:#7ec8a0;display:none}
+.import-error{margin-top:10px;padding:9px 12px;background:rgba(232,100,74,.08);border:1px solid rgba(232,100,74,.2);border-radius:8px;font-size:12px;color:#e8654a;display:none}
+#file-input{display:none}
+button{font-family:'Outfit',sans-serif}
+button:active{opacity:.7}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div id="app">
+  <div class="header">
+    <div class="logo-row"><span class="logo-mark">⬡</span><span class="logo-text">GYM BUILDER</span></div>
+    <p class="sub" id="sub-text">Hypertrophy · Adaptive Training · Let's Get Swole</p>
+  </div>
+
+  <!-- Gym Toggle -->
+  <div class="gym-toggle">
+    <button class="gym-btn active" id="btn-gym" onclick="setGym('gym')"><span>🏋️</span> Planet Fitness</button>
+    <button class="gym-btn" id="btn-hotel" onclick="setGym('hotel')"><span>🏨</span> Hotel Gym</button>
+  </div>
+
+  <!-- Nav Tabs -->
+  <div class="nav">
+    <button class="nav-tab active" onclick="showTab('workout')">WORKOUT</button>
+    <button class="nav-tab" onclick="showTab('plan')">PLAN</button>
+    <button class="nav-tab" onclick="showTab('progress')">PROGRESS</button>
+  </div>
+
+  <!-- WORKOUT TAB -->
+  <div id="tab-workout">
+    <div id="plan-bar" style="display:none" class="plan-bar">
+      <div class="plan-bar-top">
+        <span class="plan-title">THIS WEEK</span>
+        <button class="adjust-btn" onclick="showTab('plan')">View Plan →</button>
+      </div>
+      <div style="margin-bottom:8px"><span class="plan-next" id="plan-next-label">Loading...</span></div>
+      <div class="plan-week-row" id="plan-week-dots"></div>
+      <!-- Workout history dropdown -->
+      <div class="history-dropdown" id="history-dropdown">
+        <div class="history-dropdown-header" onclick="toggleHistoryDropdown()">
+          <span class="history-dropdown-title">RECENT WORKOUTS</span>
+          <span class="history-dropdown-chevron" id="history-chevron">›</span>
+        </div>
+        <div class="history-dropdown-body" id="history-dropdown-body" style="display:none"></div>
+      </div>
+    </div>
+    <div>
+      <p class="section-label">SELECT WORKOUT</p>
+      <div class="template-grid" id="template-grid"></div>
+      <div class="mode-row" id="mode-row" style="display:none"></div>
+    </div>
+    <div id="workout-section" style="display:none">
+      <div class="workout-header">
+        <div>
+          <p class="section-label">TODAY'S WORKOUT</p>
+          <p class="workout-meta" id="workout-meta"></p>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+          <button class="shuffle-btn" id="shuffle-btn">↻ Shuffle</button>
+          <span class="lock-hint" id="lock-hint" style="display:none"></span>
+        </div>
+      </div>
+      <div class="filter-row" id="filter-row"></div>
+      <div class="hint-banner" id="hint-banner">🔓 Lock any exercise to keep it when you shuffle</div>
+      <div id="exercise-list"></div>
+      <div id="cardio-section"></div>
+      <div id="complete-banner" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- PLAN TAB -->
+  <div id="tab-plan" style="display:none">
+    <div class="plan-section">
+      <p class="section-label">TRAINING PLAN — BASELINE BUILDER</p>
+      <div class="phase-card" id="current-phase-card"></div>
+      <div class="progress-ring-wrap">
+        <div class="plan-progress-bar"><div class="plan-progress-fill" id="plan-fill" style="width:0%"></div></div>
+        <span class="plan-progress-label" id="plan-fill-label">Week 1 of 12</span>
+      </div>
+      <p class="section-label">THIS WEEK'S SCHEDULE</p>
+      <div class="week-grid" id="week-grid"></div>
+      <p class="section-label" style="margin-top:16px">ALL PHASES</p>
+      <div id="all-phases"></div>
+    </div>
+  </div>
+
+  <!-- PROGRESS TAB -->
+  <div id="tab-progress" style="display:none">
+    <div class="progress-section">
+
+      <!-- Export / Import -->
+      <div class="data-card">
+        <div class="data-card-title">YOUR DATA</div>
+        <div class="data-card-desc">Export your weights, PRs, workout history and plan progress as a JSON file. Drop it back into chat each week for analysis, or import it on any device to keep your data in sync.</div>
+        <div class="data-btn-row">
+          <button class="data-btn export" onclick="exportData()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export JSON
+          </button>
+          <button class="data-btn import" onclick="document.getElementById('file-input').click()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Import JSON
+          </button>
+          <button class="data-btn danger" onclick="confirmReset()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            Reset
+          </button>
+        </div>
+        <input type="file" id="file-input" accept=".json" onchange="importData(event)"/>
+        <div class="import-success" id="import-success">✓ Data imported successfully! Your weights, PRs and history are restored.</div>
+        <div class="import-error" id="import-error">✗ Could not read that file. Make sure it's a Gym Builder JSON export.</div>
+      </div>
+
+      <p class="section-label">STATS</p>
+      <div class="stats-grid" id="stats-grid"></div>
+      <p class="section-label">PERSONAL RECORDS 🏆</p>
+      <div class="pr-list" id="pr-list"></div>
+      <p class="section-label">PROGRESS CHART</p>
+      <div class="chart-wrap">
+        <div class="chart-title">WEIGHT OVER TIME (lbs)</div>
+        <select class="chart-select" id="chart-ex-select" onchange="renderChart()">
+          <option value="">Select an exercise...</option>
+        </select>
+        <canvas id="progress-chart" height="160"></canvas>
+      </div>
+      <p class="section-label">WORKOUT HISTORY</p>
+      <div class="history-list" id="history-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// EXERCISE LIBRARY
+// ═══════════════════════════════════════════════════════════════════════════
+const GYM_EX = {
+  chest:[
+    {name:"Smith Machine Bench Press",tier:"compound",sets:4,reps:"8",muscle:"Chest",type:"Smith",how:"Set the bar at mid-chest height. Lie flat, unrack and lower slowly to your chest. Press straight up and lock out at the top.",notes:"Pause 1 sec on chest for max pec activation. Great for overload."},
+    {name:"Smith Machine Incline Bench Press",tier:"compound",sets:4,reps:"8",muscle:"Upper Chest",type:"Smith",how:"Set bench to 30–45° under the Smith bar. Lower the bar to your upper chest/clavicle area, pause, then press straight up.",notes:"Don't set the incline past 45° — shifts too much to shoulders."},
+    {name:"Smith Machine Close-Grip Bench Press",tier:"compound",sets:4,reps:"10",muscle:"Chest/Triceps",type:"Smith",how:"Grip the bar slightly inside shoulder-width. Lower to your lower chest with elbows tucked at ~45°. Press up squeezing chest and triceps.",notes:"Best mass builder for triceps while still working inner chest."},
+    {name:"Dumbbell Bench Press",tier:"compound",sets:4,reps:"10",muscle:"Chest",type:"Free Weight",how:"Lie flat, dumbbells just outside shoulders. Lower until they touch chest level, then drive up and slightly inward so they nearly meet at the top.",notes:"Greater range of motion than barbell. Let them drift slightly inward at the top for a chest squeeze."},
+    {name:"Incline Dumbbell Press",tier:"compound",sets:4,reps:"10",muscle:"Upper Chest",type:"Free Weight",how:"Set bench to 30–45°. Press dumbbells up and in, stopping just before lockout, then lower slowly for a deep upper pec stretch.",notes:"The stretch at the bottom is where growth happens."},
+    {name:"Chest Press Machine",tier:"compound",sets:4,reps:"10",muscle:"Chest",type:"Machine",how:"Adjust seat so handles are at mid-chest. Retract shoulder blades and press forward until arms are nearly straight. Slowly return.",notes:"Great for drop sets at the end of chest day."},
+    {name:"Incline Chest Press Machine",tier:"compound",sets:4,reps:"10",muscle:"Upper Chest",type:"Machine",how:"Set seat lower so handles align with upper chest. Press up and slightly forward, squeeze at the top, lower with control.",notes:"Targets the clavicular head. Keep shoulders back and down."},
+    {name:"Pec Deck Machine",tier:"accessory",sets:3,reps:"12",muscle:"Chest",type:"Machine",how:"Sit with back flat, arms on pads at chest height. Bring forearms together in a wide arc, squeezing hard at the peak. Slowly open back.",notes:"Pure isolation. No momentum — the slower the better."},
+    {name:"Cable Chest Fly (Low to High)",tier:"accessory",sets:3,reps:"15",muscle:"Upper Chest",type:"Cable",how:"Set cables at lowest position. Stand centered, slight forward lean. Sweep arms upward and inward crossing at eye level. Squeeze and return.",notes:"Think 'hugging a barrel' upward. Constant tension throughout."},
+    {name:"Cable Chest Fly (High to Low)",tier:"accessory",sets:3,reps:"15",muscle:"Lower Chest",type:"Cable",how:"Set cables at highest position. Sweep arms downward and inward, crossing at hip level. Squeeze lower chest hard.",notes:"Keep a soft bend in elbows throughout."},
+    {name:"Cable Crossover",tier:"accessory",sets:3,reps:"15",muscle:"Chest",type:"Cable",how:"Set cables at shoulder height. Stand centered, sweep both arms together in front, hands crossing at midline. Hold the squeeze.",notes:"Focus on squeezing the pecs — not just pulling with arms."},
+    {name:"Dumbbell Chest Fly",tier:"accessory",sets:3,reps:"12",muscle:"Chest",type:"Free Weight",how:"Lie flat on bench, dumbbells above chest. Lower arms in a wide arc for a deep stretch, then squeeze them back up like hugging a barrel.",notes:"Keep elbows slightly bent throughout. Don't go heavy."},
+    {name:"Single-Arm Cable Fly",tier:"accessory",sets:3,reps:"12",muscle:"Chest",type:"Cable",how:"Set one cable at chest height. Stand sideways, sweep arm across your body to chest center, squeezing at the midline. Slow return.",notes:"Unilateral work reveals strength imbalances."},
+  ],
+  back:[
+    {name:"Smith Machine Bent-Over Row",tier:"compound",sets:4,reps:"8",muscle:"Back",type:"Smith",how:"Hinge forward at hips ~45°, grip bar overhand just outside shoulder-width. Pull bar into lower abdomen squeezing shoulder blades. Lower with control.",notes:"Smith machine lets you go heavy without balance concerns. Drive elbows back, not hands."},
+    {name:"Lat Pulldown Machine",tier:"compound",sets:4,reps:"10",muscle:"Lats",type:"Machine",how:"Grip wider than shoulder-width overhand. Lean back slightly and pull bar down to upper chest, squeezing lats. Let bar rise until arms are straight.",notes:"Think 'elbows to back pockets.' Pull with lats, not biceps."},
+    {name:"Assisted Pull-Up Machine",tier:"compound",sets:4,reps:"8",muscle:"Lats",type:"Machine",how:"Set counterweight. Kneel on platform, grip handles wider than shoulder-width. Pull up until chin clears the bar, pause, lower slowly.",notes:"Goal: reduce assistance weight each week. Full dead hang at the bottom."},
+    {name:"Machine Row (Chest-Supported)",tier:"compound",sets:4,reps:"10",muscle:"Back",type:"Machine",how:"Press chest firmly into the pad. Pull handles back by driving elbows behind you. Squeeze shoulder blades hard at peak.",notes:"Chest pad removes lower back — pure back and rear delt drive."},
+    {name:"Seated Cable Row (Neutral Grip)",tier:"compound",sets:4,reps:"10",muscle:"Back",type:"Cable",how:"Sit upright, feet on platform. Grab handle neutral grip, sit tall. Pull into lower abdomen squeezing shoulder blades. Return slowly.",notes:"Hinge at hips as you reach, sit tall as you pull."},
+    {name:"Seated Cable Row (Wide Grip)",tier:"compound",sets:3,reps:"12",muscle:"Upper Back",type:"Cable",how:"Use long bar attachment. Grip wider than shoulder-width, overhand. Pull bar to upper abdomen leading with wide elbows.",notes:"Wide grip hits upper back and rear delts harder."},
+    {name:"Dumbbell Row",tier:"compound",sets:4,reps:"10",muscle:"Back",type:"Free Weight",how:"Place one knee and hand on bench. Hang dumbbell below shoulder. Drive elbow straight back toward ceiling, keeping it close. Lower fully.",notes:"Drive the elbow, not the hand. Torso parallel to floor."},
+    {name:"Straight-Arm Cable Pulldown",tier:"compound",sets:3,reps:"15",muscle:"Lats",type:"Cable",how:"Set cable high. Stand facing machine, arms extended. Keeping arms straight, hinge at shoulder and pull bar down in an arc to thighs.",notes:"Arms stay locked straight — pure lat isolation."},
+    {name:"Single-Arm Cable Row",tier:"accessory",sets:3,reps:"12",muscle:"Back",type:"Cable",how:"Set cable at low-to-mid height. Grab handle with one hand. Pull handle into hip/ribs, rotating torso slightly, squeezing lat.",notes:"Unilateral rows help fix imbalances."},
+    {name:"Face Pull (Cable)",tier:"accessory",sets:3,reps:"20",muscle:"Rear Delts",type:"Cable",how:"Set cable at eye height with rope. Pull rope toward face, separating hands, ending with elbows flared high and wide.",notes:"Do this every session — critical for shoulder health."},
+    {name:"Rear Delt Fly Machine",tier:"accessory",sets:3,reps:"15",muscle:"Rear Delts",type:"Machine",how:"Sit facing pad, arms extended forward. Sweep arms out and back as far as possible, squeezing rear delts.",notes:"Think about pinching between shoulder blades."},
+    {name:"Shrug (Smith or Dumbbells)",tier:"accessory",sets:4,reps:"15",muscle:"Traps",type:"Free Weight",how:"Hold dumbbells at sides or use Smith at hip height. Elevate shoulders straight up toward ears. Hold 1 second, lower slowly.",notes:"No rolling — straight up and down. Heavy shrugs build the trap shelf."},
+    {name:"Behind-the-Neck Lat Pulldown",tier:"accessory",sets:3,reps:"12",muscle:"Lats",type:"Machine",how:"Sit under cable bar. Lean slightly forward and pull bar down behind head to neck level. Control the return to full extension.",notes:"Only if you have good shoulder mobility. Hits lats from a unique angle."},
+  ],
+  shoulders:[
+    {name:"Smith Machine Overhead Press",tier:"compound",sets:4,reps:"8",muscle:"Shoulders",type:"Smith",how:"Set bar at upper chest height. Sit or stand under it, grip just outside shoulder-width. Press straight overhead until arms extended. Lower slowly.",notes:"Great for shoulder mass. The Smith machine lets you push heavy safely."},
+    {name:"Overhead Press Machine",tier:"compound",sets:4,reps:"10",muscle:"Shoulders",type:"Machine",how:"Adjust seat so handles start at shoulder height. Press straight overhead until arms nearly extended. Lower slowly.",notes:"Core tight. Don't arch your lower back."},
+    {name:"Dumbbell Shoulder Press",tier:"compound",sets:4,reps:"10",muscle:"Shoulders",type:"Free Weight",how:"Sit or stand, dumbbells at shoulder height palms forward. Press up until arms extended overhead, then lower slowly with control.",notes:"Seated keeps lower back out of it."},
+    {name:"Arnold Press",tier:"compound",sets:3,reps:"12",muscle:"Shoulders",type:"Free Weight",how:"Start with dumbbells at chin height, palms facing you. As you press overhead, rotate wrists so palms face forward at extension. Reverse on the way down.",notes:"Hits all three delt heads. The rotation adds front delt work."},
+    {name:"Dumbbell Lateral Raise",tier:"accessory",sets:4,reps:"15",muscle:"Side Delts",type:"Free Weight",how:"Stand with dumbbells at sides, slight forward lean from hips. Raise arms out to sides with elbows slightly bent, to shoulder height. Lower with control.",notes:"Lead with elbows, not wrists. Don't shrug — keep traps relaxed."},
+    {name:"Cable Lateral Raise",tier:"accessory",sets:3,reps:"15",muscle:"Side Delts",type:"Cable",how:"Set cable at lowest position. Stand sideways, grab handle with far hand. Raise arm out to shoulder height, then lower slowly.",notes:"Cable keeps constant tension at the bottom."},
+    {name:"Machine Lateral Raise",tier:"accessory",sets:3,reps:"15",muscle:"Side Delts",type:"Machine",how:"Sit in machine, arms against pads. Raise arms out to shoulder height against resistance, then lower slowly.",notes:"Use for high-rep sets at the end of shoulder day."},
+    {name:"Bent-Over Rear Delt Fly",tier:"accessory",sets:3,reps:"15",muscle:"Rear Delts",type:"Free Weight",how:"Hinge forward until torso is near parallel, dumbbells hanging. Raise both arms out to sides with slight elbow bend until parallel to floor.",notes:"Go lighter than you think. Momentum kills the stimulus."},
+    {name:"Cable Front Raise",tier:"accessory",sets:3,reps:"12",muscle:"Front Delts",type:"Cable",how:"Attach bar to low cable. Stand facing away, grab handle behind you and raise it forward overhead in an arc. Lower slowly.",notes:"Different tension curve than dumbbells — more resistance at the top."},
+    {name:"Upright Row (Cable)",tier:"accessory",sets:3,reps:"12",muscle:"Shoulders/Traps",type:"Cable",how:"Attach bar to low cable. Pull straight up toward chin, leading with elbows. Stop when elbows are at shoulder height.",notes:"Keep bar close to your body. Elbows drive up and out."},
+  ],
+  triceps:[
+    {name:"Smith Machine Close-Grip Bench",tier:"compound",sets:4,reps:"10",muscle:"Triceps",type:"Smith",how:"Grip bar slightly inside shoulder-width. Lower to lower chest with elbows tucked at 45°. Press up squeezing triceps hard at the top.",notes:"The best mass builder for triceps. Add weight progressively."},
+    {name:"Cable Tricep Pushdown (Bar)",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Cable",how:"Attach bar to high cable. Stand close, grip overhand, pin elbows at sides. Push down until fully extended. Squeeze, then slowly let it rise.",notes:"Elbows stay pinned — only your forearms move."},
+    {name:"Cable Tricep Pushdown (Rope)",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Cable",how:"Attach rope to high cable. Grip both ends, elbows at sides. Push down and split rope apart at bottom. Squeeze hard, return.",notes:"Splitting the rope increases range and peak contraction."},
+    {name:"Overhead Cable Tricep Extension",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Cable",how:"Attach rope to low cable. Face away, grab rope and step forward. Hold rope behind head, extend arms overhead until straight.",notes:"Hits the long head — crucial for arm size."},
+    {name:"Tricep Extension Machine",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Machine",how:"Sit with upper arms on pad. Extend forearms downward until arms straight, squeezing at the bottom. Release slowly.",notes:"Full lockout each rep."},
+    {name:"Dumbbell Overhead Tricep Extension",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Free Weight",how:"Hold one dumbbell with both hands overhead. Keeping upper arms stationary, lower dumbbell behind head, then press back up.",notes:"Keep elbows tight — don't let them flare."},
+    {name:"Bench Dip",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Bodyweight",how:"Sit on bench edge, hands gripping the side. Slide off and lower by bending elbows to 90°. Press back up through hands.",notes:"Keep hips close to bench. Add a plate on lap for resistance."},
+  ],
+  biceps:[
+    {name:"Smith Machine Barbell Curl",tier:"compound",sets:4,reps:"10",muscle:"Biceps",type:"Smith",how:"Set Smith bar at hip height, grip underhand slightly wider than shoulder-width. Curl bar up toward chin squeezing at the top. Lower slowly.",notes:"Smith machine allows heavy strict curls. Great for progressive overload."},
+    {name:"Cable Curl (EZ Bar)",tier:"compound",sets:3,reps:"12",muscle:"Biceps",type:"Cable",how:"Attach EZ bar to low cable. Stand close, grip underhand at hip level. Curl up toward chin, squeeze at top. Lower slowly all the way.",notes:"Constant cable tension makes this better than a barbell curl for hypertrophy."},
+    {name:"Dumbbell Curl",tier:"compound",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Stand with dumbbells at sides, palms forward. Curl both up simultaneously, squeeze at top. Lower slowly. Supinate as you curl.",notes:"Full extension at the bottom — the stretch is part of the stimulus."},
+    {name:"Bicep Curl Machine",tier:"compound",sets:3,reps:"12",muscle:"Biceps",type:"Machine",how:"Rest upper arms flat on pad. Grip handles and curl toward face, squeezing hard at top. Lower slowly to full extension.",notes:"Upper arms stay pinned — strict isolation."},
+    {name:"Dumbbell Hammer Curl",tier:"accessory",sets:3,reps:"12",muscle:"Brachialis",type:"Free Weight",how:"Stand with dumbbells at sides, palms facing body. Curl up without rotating wrists, palms facing each other throughout.",notes:"Hits the brachialis — the muscle that pushes the bicep peak up."},
+    {name:"Incline Dumbbell Curl",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Set bench to 45–60°. Let arms hang straight down. Curl up to shoulders, then lower slowly all the way for full stretch.",notes:"The incline stretches the long head for a deeper range."},
+    {name:"Preacher Curl Machine",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Machine",how:"Upper arms rest fully on angled pad. Curl upward squeezing at top. Lower slowly to full extension.",notes:"No cheating possible. Focus on stretch at bottom."},
+    {name:"Concentration Curl",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Sit on bench, brace elbow against inside of thigh. Curl dumbbell up toward face squeezing hard. Lower fully.",notes:"Forced strict isolation. Great for peak development."},
+    {name:"Cable Hammer Curl (Rope)",tier:"accessory",sets:3,reps:"12",muscle:"Brachialis",type:"Cable",how:"Attach rope to low cable. Grab both ends neutral grip. Curl up keeping palms facing each other throughout.",notes:"Neutral grip throughout targets the brachialis."},
+  ],
+  legs:[
+    {name:"Smith Machine Squat",tier:"compound",sets:4,reps:"10",muscle:"Quads/Glutes",type:"Smith",how:"Set bar on upper traps. Feet slightly forward of hips, shoulder-width. Sit back and down until thighs are parallel. Drive through heels to stand.",notes:"Position feet slightly forward on Smith — the fixed path requires it."},
+    {name:"Smith Machine Sumo Squat",tier:"compound",sets:4,reps:"10",muscle:"Glutes/Inner Thigh",type:"Smith",how:"Wide stance, toes pointed out 45°. Lower until thighs parallel keeping torso upright. Drive through heels and squeeze glutes at the top.",notes:"Wide stance shifts emphasis to glutes and inner thighs."},
+    {name:"Leg Press Machine",tier:"compound",sets:4,reps:"12",muscle:"Quads/Glutes",type:"Machine",how:"Feet shoulder-width in the middle of the platform. Lower by bending knees toward chest. Press away by driving through heels.",notes:"High foot placement = more glutes. Low = more quads."},
+    {name:"Leg Press (High & Wide Stance)",tier:"compound",sets:4,reps:"12",muscle:"Glutes/Hamstrings",type:"Machine",how:"Place feet high on platform, wider than shoulder-width, toes slightly out. Lower as deep as possible, drive through heels and outer foot.",notes:"High/wide placement dramatically increases glute and hamstring involvement."},
+    {name:"Romanian Deadlift (Dumbbells)",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Glutes",type:"Free Weight",how:"Hold dumbbells in front of thighs. Hinge forward from hips with soft knee bend, lower along legs until deep hamstring stretch. Drive hips forward to return.",notes:"Hip hinge, not a squat. Feel the stretch — that's the stimulus."},
+    {name:"Smith Machine Romanian Deadlift",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Glutes",type:"Smith",how:"Set bar at hip height. Hinge forward from hips with soft knee bend, lower bar along legs until deep hamstring stretch. Drive hips forward to return.",notes:"Allows heavier loading with controlled descent."},
+    {name:"Hip Thrust (Smith Machine)",tier:"accessory",sets:4,reps:"12",muscle:"Glutes",type:"Smith",how:"Upper back against bench, Smith bar over hip crease with a pad. Plant feet flat, drive through heels pushing hips up until body is a straight line from knees to shoulders. Squeeze 1–2 seconds.",notes:"The king of glute exercises. Go heavy. Squeeze at the top is non-negotiable."},
+    {name:"Leg Extension Machine",tier:"accessory",sets:4,reps:"12",muscle:"Quads",type:"Machine",how:"Back against pad, shins behind lower roller. Extend legs until straight squeezing quads hard at top. Lower slowly.",notes:"Full extension with 1-second squeeze. Slow the eccentric."},
+    {name:"Lying Leg Curl Machine",tier:"accessory",sets:4,reps:"12",muscle:"Hamstrings",type:"Machine",how:"Lie face down, ankles under roller pad. Keep hips pressed into bench and curl legs toward glutes as far as possible. Squeeze at top, lower slowly.",notes:"Hips stay down. Slow the lowering phase — that's where hamstrings grow."},
+    {name:"Seated Leg Curl Machine",tier:"accessory",sets:4,reps:"12",muscle:"Hamstrings",type:"Machine",how:"Sit with ankles on roller pad. Curl legs down and back as far as possible squeezing at end range. Return slowly.",notes:"Hold squeeze for 1 second each rep."},
+    {name:"Hip Abduction Machine",tier:"accessory",sets:3,reps:"20",muscle:"Glutes/Hips",type:"Machine",how:"Sit with pads on outside of thighs. Push legs outward as wide as possible. Hold, then slowly bring together.",notes:"Slow and controlled hits glute medius harder."},
+    {name:"Glute Kickback Machine",tier:"accessory",sets:3,reps:"15",muscle:"Glutes",type:"Machine",how:"Stand facing machine, one foot against pad. Press pad backward extending hip. Squeeze glute hard at full extension.",notes:"The squeeze at the top is everything."},
+    {name:"Calf Raise Machine",tier:"accessory",sets:4,reps:"15",muscle:"Calves",type:"Machine",how:"Balls of feet on platform edge, heels hanging. Lower heels as far as possible, then rise up onto toes as high as you can. Pause at top.",notes:"Full range — both the stretch and the peak."},
+    {name:"Seated Calf Raise",tier:"accessory",sets:4,reps:"15",muscle:"Calves",type:"Machine",how:"Pad across lower thighs, balls of feet on platform. Lower heels for full stretch, raise up as high as possible. Hold at top.",notes:"Targets the soleus. Use heavier weight than standing raises."},
+    {name:"Goblet Squat (Dumbbell)",tier:"accessory",sets:3,reps:"12",muscle:"Quads/Glutes",type:"Free Weight",how:"Hold dumbbell vertically at chest. Feet shoulder-width, toes slightly out. Sit back and down until thighs parallel. Drive through heels.",notes:"Counterbalance lets you sit more upright. Knees out."},
+  ],
+  glutes:[
+    {name:"Smith Machine Hip Thrust",tier:"compound",sets:4,reps:"12",muscle:"Glutes",type:"Smith",how:"Upper back against bench under Smith bar with pad over hip crease. Plant feet flat, drive through heels, push hips up to a straight line from knees to shoulders. Squeeze 1–2 seconds.",notes:"The king of glute exercises. Go heavy every session."},
+    {name:"Smith Machine Sumo Squat",tier:"compound",sets:4,reps:"12",muscle:"Glutes/Inner Thigh",type:"Smith",how:"Wide stance, toes pointed out 45°. Lower until thighs parallel keeping torso upright. Drive through heels and squeeze glutes.",notes:"Wide stance shifts emphasis to glutes and inner thighs."},
+    {name:"Leg Press (High & Wide)",tier:"compound",sets:4,reps:"12",muscle:"Glutes/Hamstrings",type:"Machine",how:"Place feet high on platform, wider than shoulder-width, toes slightly out. Lower as deep as possible. Drive through heels.",notes:"High/wide placement dramatically shifts load to glutes and hamstrings."},
+    {name:"Romanian Deadlift (Dumbbells)",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Glutes",type:"Free Weight",how:"Hinge forward from hips with soft knee bend, lower dumbbells along legs until deep hamstring stretch. Drive hips forward to return.",notes:"The stretch is the stimulus. Go slow on the way down."},
+    {name:"Smith Machine Romanian Deadlift",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Glutes",type:"Smith",how:"Hinge forward from hips with soft knee bend, lower bar along legs until deep hamstring stretch. Drive hips forward to return.",notes:"Smith machine allows heavier loading with controlled descent."},
+    {name:"Hip Abduction Machine",tier:"accessory",sets:3,reps:"20",muscle:"Glutes/Hips",type:"Machine",how:"Sit with pads on outside of thighs. Push legs outward as wide as possible. Hold, then slowly bring together.",notes:"Slow and controlled. Gives glutes that rounded shape."},
+    {name:"Glute Kickback Machine",tier:"accessory",sets:3,reps:"15",muscle:"Glutes",type:"Machine",how:"Stand facing machine, one foot against pad. Press pad backward extending hip. Squeeze glute hard at full extension.",notes:"The squeeze at the top is everything here."},
+    {name:"Cable Glute Kickback",tier:"accessory",sets:3,reps:"15",muscle:"Glutes",type:"Cable",how:"Attach ankle strap to low cable. Face machine, hold lightly for balance. Kick strapped leg straight back and upward, squeezing glute.",notes:"Hinge slightly forward for better glute contraction."},
+    {name:"Cable Pull-Through",tier:"accessory",sets:3,reps:"15",muscle:"Glutes/Hamstrings",type:"Cable",how:"Attach rope to low cable. Stand facing away, straddle cable, grab rope between legs. Hinge forward then drive hips forward squeezing glutes to stand.",notes:"Like a Romanian deadlift with a cable. Great for glute-ham tie-in."},
+    {name:"Single-Leg Glute Bridge",tier:"accessory",sets:3,reps:"15",muscle:"Glutes",type:"Bodyweight",how:"Lie on back, one foot flat on floor, other leg extended. Drive through planted heel and lift hips until body forms a straight line. Squeeze glute hard at top.",notes:"Unilateral work reveals and corrects left-right imbalances."},
+  ],
+  core:[
+    {name:"Cable Crunch",tier:"accessory",sets:3,reps:"15",muscle:"Abs",type:"Cable",how:"Attach rope to high cable, kneel facing machine. Hold rope behind head. Crunch down by rounding spine, elbows toward knees. Pause, return.",notes:"Movement from abs curling spine — not hips flexing."},
+    {name:"Ab Machine Crunch",tier:"accessory",sets:3,reps:"15",muscle:"Abs",type:"Machine",how:"Arms against pads. Contract abs to crunch forward, bringing pads toward knees. Hold at peak 1 second, slowly return.",notes:"Slow and deliberate. Momentum defeats the purpose."},
+    {name:"Hanging Knee Raise",tier:"accessory",sets:3,reps:"15",muscle:"Lower Abs",type:"Bodyweight",how:"Hang from pull-up bar or captain's chair. Raise knees toward chest by curling pelvis up — don't just swing legs. Lower slowly.",notes:"The posterior pelvic tilt is what makes this an ab exercise."},
+    {name:"Hanging Leg Raise",tier:"accessory",sets:3,reps:"12",muscle:"Lower Abs",type:"Bodyweight",how:"Hang with arms extended. Keeping legs straight, raise to 90° using lower abs. Lower with control — no swinging.",notes:"Harder than knee raises. Keep a slight posterior pelvic tilt."},
+    {name:"Pallof Press (Cable)",tier:"accessory",sets:3,reps:"12",muscle:"Core",type:"Cable",how:"Set cable at chest height, stand sideways. Hold handle at chest with both hands. Press straight out holding 2 seconds while resisting rotation pull.",notes:"Your body should not rotate at all. Stand tall and resist."},
+    {name:"Plank",tier:"accessory",sets:3,reps:"45s",muscle:"Core",type:"Bodyweight",how:"Forearms on floor, elbows under shoulders. Lift body — only forearms and toes touch. Straight line head to heels, squeeze glutes and abs.",notes:"If hips sag or pike, the plank is broken."},
+    {name:"Dead Bug",tier:"accessory",sets:3,reps:"12",muscle:"Core",type:"Bodyweight",how:"Lie on back, arms at ceiling, knees bent 90° above hips. Lower right arm overhead and left leg simultaneously, keeping lower back flat. Return and switch.",notes:"Lower back flat the entire time. Go slow — control exercise."},
+    {name:"Cable Woodchop",tier:"accessory",sets:3,reps:"12",muscle:"Obliques",type:"Cable",how:"Set cable high on one side. Stand sideways, grab handle with both hands. Pull cable diagonally downward across body rotating through torso.",notes:"Power from rotating torso — not just pulling with arms."},
+    {name:"Russian Twist",tier:"accessory",sets:3,reps:"20",muscle:"Obliques",type:"Free Weight",how:"Sit knees bent, feet slightly elevated, holding dumbbell with both hands. Lean back slightly and rotate torso side to side, touching dumbbell to floor each side.",notes:"The rotation through the spine builds oblique strength."},
+    {name:"Ab Wheel Rollout",tier:"accessory",sets:3,reps:"10",muscle:"Core",type:"Bodyweight",how:"Kneel holding ab wheel or push-up bars. Roll forward as far as possible keeping core braced and back flat. Contract abs to roll back.",notes:"Start from knees. One of the hardest core exercises."},
+  ],
+};
+
+// Hotel gym exercises — dumbbells and bodyweight only
+const HOTEL_EX = {
+  chest:[
+    {name:"Dumbbell Bench Press",tier:"compound",sets:4,reps:"10",muscle:"Chest",type:"Free Weight",how:"Lie flat on bench or floor, dumbbells just outside shoulders. Lower to chest level, drive up and slightly inward at the top.",notes:"Floor press is fine if no bench. Good range of motion regardless."},
+    {name:"Incline Dumbbell Press",tier:"compound",sets:4,reps:"10",muscle:"Upper Chest",type:"Free Weight",how:"Set bench to 30–45°. Press dumbbells up and in, stopping just before lockout, then lower for a deep upper pec stretch.",notes:"Don't flare elbows past 75°. Control the descent."},
+    {name:"Dumbbell Chest Fly",tier:"accessory",sets:3,reps:"12",muscle:"Chest",type:"Free Weight",how:"Lie flat, dumbbells above chest with slight elbow bend. Lower arms in a wide arc for a deep stretch, squeeze back up like hugging a barrel.",notes:"Keep elbows slightly bent throughout. Don't go heavy."},
+    {name:"Push-Up",tier:"accessory",sets:3,reps:"15",muscle:"Chest",type:"Bodyweight",how:"Hands slightly wider than shoulder-width. Lower chest to floor, elbows at 45°. Press back up. Elevate feet on bench for upper chest.",notes:"Never underestimate push-ups for chest activation."},
+    {name:"Incline Dumbbell Fly",tier:"accessory",sets:3,reps:"12",muscle:"Upper Chest",type:"Free Weight",how:"Set bench to 30°. Hold dumbbells above upper chest, slight elbow bend. Lower in wide arc for upper chest stretch, squeeze back up.",notes:"One of the best upper chest isolation moves with dumbbells."},
+    {name:"Decline Push-Up",tier:"accessory",sets:3,reps:"15",muscle:"Upper Chest",type:"Bodyweight",how:"Place feet on chair or bench, hands on floor. Lower chest toward floor, press back up. The decline angle hits the upper chest.",notes:"Great bodyweight upper chest move when no cables available."},
+  ],
+  back:[
+    {name:"Dumbbell Row",tier:"compound",sets:4,reps:"10",muscle:"Back",type:"Free Weight",how:"Place one knee and hand on bench for support. Hang dumbbell below shoulder. Drive elbow straight back toward ceiling, keeping it close. Lower fully.",notes:"Drive the elbow, not the hand. Torso parallel to floor."},
+    {name:"Dumbbell Deadlift",tier:"compound",sets:4,reps:"10",muscle:"Back/Glutes",type:"Free Weight",how:"Stand with dumbbells at sides or in front of thighs. Hinge at hips, sending them back, keeping back flat. Lower dumbbells to mid-shin, then drive hips forward.",notes:"This is a hip hinge — keep the dumbbells close to your body."},
+    {name:"Dumbbell Romanian Deadlift",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Back",type:"Free Weight",how:"Hold dumbbells in front of thighs. With soft knee bend, hinge forward from hips — back flat, chest up — until you feel a deep hamstring stretch. Drive hips forward.",notes:"Feel the hamstring stretch. Hip hinge, not a squat."},
+    {name:"Dumbbell Shrug",tier:"accessory",sets:3,reps:"15",muscle:"Traps",type:"Free Weight",how:"Stand with dumbbells at sides. Elevate shoulders straight up toward ears as high as possible. Hold 1 second, lower slowly.",notes:"Straight up and down — no rolling."},
+    {name:"Bent-Over Dumbbell Row (Two-Arm)",tier:"accessory",sets:3,reps:"12",muscle:"Back",type:"Free Weight",how:"Hinge forward until torso is ~45°, dumbbells hanging. Pull both up simultaneously driving elbows back and together. Lower with control.",notes:"Squeeze shoulder blades together at the top."},
+    {name:"Superman Hold",tier:"accessory",sets:3,reps:"12",muscle:"Lower Back",type:"Bodyweight",how:"Lie face down, arms extended overhead. Lift arms and legs off the floor simultaneously squeezing your glutes and back. Hold 2 seconds.",notes:"Great lower back and glute activation with no equipment needed."},
+  ],
+  shoulders:[
+    {name:"Dumbbell Shoulder Press",tier:"compound",sets:4,reps:"10",muscle:"Shoulders",type:"Free Weight",how:"Sit or stand, dumbbells at shoulder height palms forward. Press up until arms extended overhead, then lower slowly.",notes:"Seated keeps lower back out of it. Core tight throughout."},
+    {name:"Arnold Press",tier:"compound",sets:3,reps:"12",muscle:"Shoulders",type:"Free Weight",how:"Start with dumbbells at chin height, palms facing you. As you press overhead, rotate wrists so palms face forward at extension. Reverse on the way down.",notes:"Hits all three delt heads."},
+    {name:"Dumbbell Lateral Raise",tier:"accessory",sets:4,reps:"15",muscle:"Side Delts",type:"Free Weight",how:"Stand with dumbbells at sides, slight forward lean. Raise both arms out to sides with elbows slightly bent to shoulder height. Lower with control.",notes:"Lead with elbows. Don't shrug — keep traps relaxed."},
+    {name:"Bent-Over Rear Delt Fly",tier:"accessory",sets:3,reps:"15",muscle:"Rear Delts",type:"Free Weight",how:"Hinge forward until torso near parallel. Raise both arms out to sides with slight elbow bend until parallel to floor.",notes:"Go lighter than you think. Momentum kills the stimulus."},
+    {name:"Dumbbell Front Raise",tier:"accessory",sets:3,reps:"12",muscle:"Front Delts",type:"Free Weight",how:"Stand with dumbbells at thighs, palms facing back. Raise one arm straight out in front to shoulder height, lower as you raise the other.",notes:"No swinging — keep torso still."},
+    {name:"Dumbbell Upright Row",tier:"accessory",sets:3,reps:"12",muscle:"Shoulders/Traps",type:"Free Weight",how:"Hold dumbbells in front of thighs, overhand grip. Pull straight up toward chin leading with elbows. Stop when elbows are at shoulder height.",notes:"Keep dumbbells close to your body. Elbows drive up and out."},
+  ],
+  arms:[
+    {name:"Dumbbell Curl",tier:"compound",sets:4,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Stand with dumbbells at sides, palms forward. Curl both up simultaneously, squeeze at top, supinate as you curl. Lower slowly.",notes:"Full extension at bottom — the stretch is part of the stimulus."},
+    {name:"Dumbbell Hammer Curl",tier:"accessory",sets:3,reps:"12",muscle:"Brachialis",type:"Free Weight",how:"Stand with dumbbells at sides, palms facing body. Curl up without rotating wrists, palms facing each other throughout.",notes:"Hits the brachialis — pushes the bicep peak up."},
+    {name:"Incline Dumbbell Curl",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Set bench to 45–60°. Let arms hang straight down. Curl up, then lower slowly all the way for a full stretch.",notes:"The incline stretches the long head for deeper range."},
+    {name:"Concentration Curl",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Sit on bench, brace elbow against inside of thigh. Curl dumbbell up toward face squeezing hard. Lower fully.",notes:"Forced strict isolation. Great for peak development."},
+    {name:"Overhead Dumbbell Tricep Extension",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Free Weight",how:"Hold one dumbbell with both hands overhead. Keeping upper arms stationary, lower dumbbell behind head, then press back up.",notes:"Keep elbows tight — don't let them flare."},
+    {name:"Tricep Kickback",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Free Weight",how:"Hinge forward holding dumbbell, upper arm parallel to floor. Extend your forearm straight back until arm is locked out. Squeeze, return.",notes:"Locked-out position is where triceps contract maximally."},
+    {name:"Diamond Push-Up",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Bodyweight",how:"Push-up position with hands close together forming a diamond shape. Lower chest toward hands, press back up.",notes:"Narrow hand position maximally recruits the triceps."},
+    {name:"Dumbbell Skull Crusher",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Free Weight",how:"Lie flat on bench, dumbbells above face with arms extended. Keeping upper arms stationary, lower dumbbells toward your forehead by bending elbows. Extend back up.",notes:"Go lighter than you think. Keep upper arms pointed straight up."},
+  ],
+  legs:[
+    {name:"Dumbbell Goblet Squat",tier:"compound",sets:4,reps:"12",muscle:"Quads/Glutes",type:"Free Weight",how:"Hold dumbbell vertically at chest. Feet shoulder-width, toes slightly out. Sit back and down between knees until thighs parallel. Drive through heels.",notes:"Counterbalance lets you sit more upright. Knees out."},
+    {name:"Dumbbell Romanian Deadlift",tier:"compound",sets:4,reps:"10",muscle:"Hamstrings/Glutes",type:"Free Weight",how:"Hold dumbbells in front of thighs. Hinge forward from hips with soft knee bend, lower along legs until deep hamstring stretch. Drive hips forward to return.",notes:"Hip hinge, not a squat. The stretch is the stimulus."},
+    {name:"Dumbbell Walking Lunge",tier:"compound",sets:3,reps:"12",muscle:"Quads/Glutes",type:"Free Weight",how:"Hold dumbbells at sides. Step forward and lower back knee toward floor keeping torso upright. Drive through front heel to stand, step forward with the other foot.",notes:"Stay tall — don't lean forward. Front knee tracks over toes."},
+    {name:"Dumbbell Step-Up",tier:"compound",sets:3,reps:"12",muscle:"Glutes/Quads",type:"Free Weight",how:"Hold dumbbells at sides, stand in front of bench. Step one foot onto it and drive through that heel to lift your body. Step back down. All reps one side, then switch.",notes:"Drive through the heel of the working foot."},
+    {name:"Dumbbell Sumo Squat",tier:"accessory",sets:3,reps:"12",muscle:"Glutes/Inner Thigh",type:"Free Weight",how:"Hold dumbbell at center with both hands, feet wider than shoulder-width toes out. Sit down between knees as low as possible. Drive through heels and squeeze glutes.",notes:"Wide stance shifts emphasis to glutes and inner thighs."},
+    {name:"Single-Leg Glute Bridge",tier:"accessory",sets:3,reps:"15",muscle:"Glutes",type:"Bodyweight",how:"Lie on back, one foot flat on floor, other leg extended. Drive through planted heel and lift hips until body forms a straight line. Squeeze glute hard.",notes:"Unilateral work reveals and corrects left-right imbalances."},
+    {name:"Dumbbell Hip Thrust (on floor)",tier:"accessory",sets:4,reps:"12",muscle:"Glutes",type:"Free Weight",how:"Upper back against bench, dumbbell held over hip crease. Plant feet flat, drive through heels pushing hips up until body is a straight line. Squeeze hard at top.",notes:"Use a heavy dumbbell. Squeeze 1–2 seconds at the top."},
+    {name:"Bodyweight Squat Jump",tier:"accessory",sets:3,reps:"15",muscle:"Quads/Glutes",type:"Bodyweight",how:"Stand shoulder-width, squat down to parallel then explode upward jumping off the floor. Land softly with knees slightly bent.",notes:"Great for power and conditioning when limited equipment."},
+    {name:"Dumbbell Calf Raise",tier:"accessory",sets:4,reps:"20",muscle:"Calves",type:"Free Weight",how:"Stand on an elevated surface (step or book) holding dumbbells, balls of feet on edge, heels hanging. Lower heels for a full stretch, rise onto toes as high as possible.",notes:"Full range essential — both the stretch and the peak."},
+  ],
+  core:[
+    {name:"Plank",tier:"accessory",sets:3,reps:"45s",muscle:"Core",type:"Bodyweight",how:"Forearms on floor, elbows under shoulders. Lift body — only forearms and toes touch. Straight line head to heels, squeeze glutes and abs.",notes:"If hips sag or pike, the plank is broken."},
+    {name:"Side Plank",tier:"accessory",sets:3,reps:"30s",muscle:"Obliques",type:"Bodyweight",how:"Lie on your side, forearm on floor, elbow under shoulder. Stack feet. Lift hips to form a straight line from head to feet.",notes:"Don't let hips rotate forward or back."},
+    {name:"Dead Bug",tier:"accessory",sets:3,reps:"12",muscle:"Core",type:"Bodyweight",how:"Lie on back, arms at ceiling, knees bent 90° above hips. Lower right arm overhead and left leg simultaneously, keeping lower back flat. Return and switch.",notes:"Lower back flat the entire time. Control exercise — go slow."},
+    {name:"Bird Dog",tier:"accessory",sets:3,reps:"12",muscle:"Core",type:"Bodyweight",how:"On all fours, extend right arm forward and left leg back until both parallel. Hold 2 seconds, return, switch.",notes:"Hips stay level — don't rotate."},
+    {name:"Mountain Climber",tier:"accessory",sets:3,reps:"20",muscle:"Core",type:"Bodyweight",how:"Start in a push-up position. Drive one knee toward your chest, quickly switch legs in an alternating running motion. Keep hips low.",notes:"Keep your core braced throughout — hips shouldn't bob up and down."},
+    {name:"Russian Twist",tier:"accessory",sets:3,reps:"20",muscle:"Obliques",type:"Free Weight",how:"Sit with knees bent, feet slightly elevated, holding dumbbell with both hands. Lean back slightly and rotate torso side to side.",notes:"The rotation through the spine builds oblique strength."},
+    {name:"Crunch",tier:"accessory",sets:3,reps:"20",muscle:"Abs",type:"Bodyweight",how:"Lie on back, knees bent, feet flat. Cross arms on chest or hands behind head. Curl upper body toward knees contracting abs at peak. Lower slowly.",notes:"Don't pull your neck — the movement comes from your abs."},
+    {name:"Leg Raise",tier:"accessory",sets:3,reps:"15",muscle:"Lower Abs",type:"Bodyweight",how:"Lie flat, hands under lower back. Keeping legs straight, raise them to 90°. Lower slowly without letting feet touch the floor.",notes:"The slower the lowering, the more your lower abs work."},
+    {name:"Ab Wheel Rollout",tier:"accessory",sets:3,reps:"10",muscle:"Core",type:"Bodyweight",how:"Kneel holding ab wheel or push-up handles. Roll forward as far as possible keeping core braced. Contract abs to roll back.",notes:"One of the hardest core exercises — don't go to failure unprepared."},
+  ],
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CARDIO OPTIONS
+// ═══════════════════════════════════════════════════════════════════════════
+const CARDIO = {
+  gym:[
+    {id:"treadmill_incline",icon:"🏃",name:"Treadmill Incline Walk",desc:"10–15 min · 3.5 mph · 8–12% incline · fat burn zone",machine:"Treadmill"},
+    {id:"stairstepper",icon:"🪜",name:"Stair Stepper",desc:"10–12 min · moderate pace · glute and cardio combo",machine:"Stair Stepper"},
+    {id:"treadmill_interval",icon:"⚡",name:"Treadmill Intervals",desc:"12 min · alternate 1 min fast walk / 1 min slow",machine:"Treadmill"},
+    {id:"bike_easy",icon:"🚴",name:"Stationary Bike (Easy)",desc:"15 min · low resistance · active recovery",machine:"Stationary Bike"},
+  ],
+  hotel:[
+    {id:"treadmill_incline",icon:"🏃",name:"Treadmill Incline Walk",desc:"10–15 min · 3.5 mph · 8–12% incline · fat burn zone",machine:"Treadmill"},
+    {id:"treadmill_interval",icon:"⚡",name:"Treadmill Intervals",desc:"12 min · alternate 1 min fast walk / 1 min slow",machine:"Treadmill"},
+    {id:"hotel_hiit",icon:"🔥",name:"Bodyweight HIIT",desc:"10 min · burpees, jumping jacks, high knees, mountain climbers",machine:"No equipment"},
+  ],
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// WORKOUT TEMPLATES
+// ═══════════════════════════════════════════════════════════════════════════
+const GYM_TEMPLATES = [
+  {id:"chest_back",   label:"Chest & Back",    icon:"⇅",color:"#e8654a",description:"3 chest + 3 back compounds · accessories",  compounds:{chest:3,back:3},             accessories:{chest:2,back:2}},
+  {id:"shoulders_arms",label:"Shoulders & Arms",icon:"◉",color:"#c47de8",description:"OHP · Delts · Biceps · Triceps",            compounds:{shoulders:2,biceps:1,triceps:1}, accessories:{shoulders:3,biceps:2,triceps:2}},
+  {id:"legs",         label:"Legs",            icon:"⬇",color:"#7ec8a0",description:"Quads · Hams · Glutes · Calves",            compounds:{legs:3},                     accessories:{legs:4}},
+  {id:"push",         label:"Push",            icon:"↑",color:"#e8c44a",description:"Chest · Shoulders · Triceps",               compounds:{chest:2,shoulders:1},        accessories:{chest:2,shoulders:2,triceps:2}},
+  {id:"pull",         label:"Pull",            icon:"↓",color:"#4a9ce8",description:"Back · Biceps · Rear Delts",                compounds:{back:2},                     accessories:{back:3,biceps:3}},
+  {id:"upper",        label:"Upper",           icon:"⬆",color:"#e8c44a",description:"Push + Pull combined",                     compounds:{chest:1,back:1,shoulders:1}, accessories:{chest:1,back:2,triceps:1,biceps:1,shoulders:1}},
+  {id:"chest",        label:"Chest",           icon:"◈",color:"#e8654a",description:"Chest focus — compounds + isolation",       compounds:{chest:3},                    accessories:{chest:4,triceps:1}},
+  {id:"back",         label:"Back",            icon:"▣",color:"#4a9ce8",description:"Back focus — width + thickness",            compounds:{back:3},                     accessories:{back:3,biceps:2}},
+  {id:"arms",         label:"Arms",            icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps",                         compounds:{biceps:1,triceps:1},         accessories:{biceps:3,triceps:3}},
+  {id:"shoulders",    label:"Shoulders",       icon:"◉",color:"#c47de8",description:"All three delt heads",                     compounds:{shoulders:2},                accessories:{shoulders:4,triceps:1}},
+  {id:"glutes",       label:"Glutes & Hams",   icon:"◆",color:"#f0a060",description:"Glutes & Hamstrings focus",                compounds:{glutes:2},                   accessories:{glutes:4,legs:1}},
+  {id:"core",         label:"Core",            icon:"◎",color:"#e8c44a",description:"Abs · Obliques · Stability",               compounds:{},                           accessories:{core:7}},
+  {id:"full",         label:"Full Body",       icon:"✦",color:"#7ec8a0",description:"Hit every muscle group",                   compounds:{chest:1,back:1,legs:1},      accessories:{shoulders:1,biceps:1,triceps:1,core:1}},
+];
+
+const HOTEL_TEMPLATES = [
+  {id:"push",     label:"Push",         icon:"↑",color:"#e8654a",description:"Chest · Shoulders · Triceps",      compounds:{chest:2,shoulders:1},          accessories:{chest:2,shoulders:2,arms:1}},
+  {id:"pull",     label:"Pull",         icon:"↓",color:"#4a9ce8",description:"Back · Biceps",                    compounds:{back:2},                        accessories:{back:2,arms:2}},
+  {id:"legs",     label:"Legs",         icon:"⬇",color:"#c47de8",description:"Quads · Hams · Glutes",            compounds:{legs:3},                        accessories:{legs:4}},
+  {id:"upper",    label:"Upper",        icon:"⬆",color:"#e8c44a",description:"Push + Pull combined",              compounds:{chest:1,back:1,shoulders:1},    accessories:{chest:1,back:1,arms:2,shoulders:1}},
+  {id:"full",     label:"Full Body",    icon:"✦",color:"#7ec8a0",description:"Total body dumbbell circuit",       compounds:{chest:1,back:1,legs:1},         accessories:{shoulders:1,arms:2,core:1}},
+  {id:"arms",     label:"Arms",         icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps",                  compounds:{arms:1},                        accessories:{arms:5}},
+  {id:"core",     label:"Core",         icon:"◎",color:"#e8c44a",description:"Abs · Obliques · Stability",        compounds:{},                              accessories:{core:7}},
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TRAINING PLAN — 12-WEEK BASELINE BUILDER
+// ═══════════════════════════════════════════════════════════════════════════
+const PHASES = [
+  {
+    num:1, name:"Foundation",weeks:"Weeks 1–3",
+    desc:"Build the movement patterns and establish your baseline weights. 3 days/week. Focus on form over weight. This is your starting point — log every weight.",
+    targets:["3 days/week","4×10–12 reps","60s rest","Learn the movements"],
+    days3:["push","pull","legs"],
+    days5:["push","pull","legs","upper","core"],
+  },
+  {
+    num:2, name:"Volume",weeks:"Weeks 4–6",
+    desc:"Add a 4th day and increase total sets per session. You should be increasing weight each week. Track your PRs — this is where the gains start.",
+    targets:["4 days/week","4×8–10 reps","90s rest","Beat last week's weight"],
+    days3:["push","pull","full"],
+    days5:["chest","back","legs","shoulders","arms"],
+  },
+  {
+    num:3, name:"Intensity",weeks:"Weeks 7–9",
+    desc:"5-day split with dedicated muscle group days. Rep ranges drop slightly — go heavier. Every compound lift should be at or near a new PR.",
+    targets:["5 days/week","4×6–8 reps","2 min rest","Push the weight"],
+    days3:["chest","back","legs"],
+    days5:["chest","back","legs","shoulders","arms"],
+  },
+  {
+    num:4, name:"Peak",weeks:"Weeks 10–12",
+    desc:"The final block. Full 5-day split, heaviest weights of the program. At the end of week 12 re-test every compound lift for a before/after comparison.",
+    targets:["5 days/week","Mix 6–15 reps","Vary rest 60–120s","PR every compound"],
+    days3:["push","pull","legs"],
+    days5:["chest","back","legs","shoulders","full"],
+  },
+  {
+    num:5, name:"Jiu Jitsu Split",weeks:"Ongoing",
+    desc:"3-day lifting split built around jiu jitsu twice a week. Big muscle groups paired together to maximize efficiency — fewer gym days, full coverage. Keep reps in the 6–10 range and focus on progressive overload each week.",
+    targets:["3 days/week lifting","+ 2 days jiu jitsu","4×6–10 reps","Progressive overload"],
+    days3:["chest_back","shoulders_arms","legs"],
+    days5:["chest_back","shoulders_arms","legs","full","core"],
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATE  — persisted via Supabase JS SDK (handles CORS automatically)
+// ═══════════════════════════════════════════════════════════════════════════
+const SUPABASE_URL = "https://gkqebzuuhijzgupyfodr.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdrcWVienV1aGlqemd1cHlmb2RyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA2MTc4OTksImV4cCI6MjEwNjE5Mzg5OX0.1awMC7Agugc_GpJFbY9p515Ph6i-l00kwa3wYzGFVvU";
+const ROW_ID       = "user_1";
+
+const DEFAULT_STATE = {
+  gym:"gym", weights:{}, prs:{}, history:[],
+  planWeek:1, planStartDate:new Date().toISOString().split("T")[0],
+  weekDays:{}, cardioLog:[],
+};
+
+let STATE      = {...DEFAULT_STATE};
+let _saveTimer = null;
+let _sb        = null; // Supabase client
+
+function getSB(){
+  if(_sb) return _sb;
+  _sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  return _sb;
+}
+
+async function loadFromDB(){
+  try{
+    const sb = getSB();
+    const { data, error } = await sb
+      .from("gym_data")
+      .select("*")
+      .eq("id", ROW_ID);
+    if(error) throw error;
+    const row = data && data.length > 0 ? data[0] : null;
+    if(row){
+      STATE = {
+        gym:           row.gym             || DEFAULT_STATE.gym,
+        weights:       row.weights         || {},
+        prs:           row.prs             || {},
+        history:       row.history         || [],
+        planWeek:      row.plan_week       || 1,
+        planStartDate: row.plan_start_date || DEFAULT_STATE.planStartDate,
+        weekDays:      row.week_days       || {},
+        cardioLog:     row.cardio_log      || [],
+      };
+    }
+  } catch(e){ console.warn("Load failed, using defaults", e); }
+}
+
+async function saveToDB(){
+  try{
+    const sb = getSB();
+    await sb.from("gym_data").upsert({
+      id:              ROW_ID,
+      gym:             STATE.gym,
+      weights:         STATE.weights,
+      prs:             STATE.prs,
+      history:         STATE.history,
+      plan_week:       STATE.planWeek,
+      plan_start_date: STATE.planStartDate,
+      week_days:       STATE.weekDays,
+      cardio_log:      STATE.cardioLog,
+      updated_at:      new Date().toISOString(),
+    }, { onConflict: "id" });
+  } catch(e){ console.warn("Save failed", e); }
+}
+
+function save(){
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(()=>{ saveToDB(); }, 800);
+}
+
+// Boot — wait for Supabase SDK then load data
+async function boot(){
+  await loadFromDB();
+  gym = STATE.gym;
+  // Sanitize any PR weights stored as strings
+  Object.keys(STATE.prs).forEach(name=>{
+    const pr = STATE.prs[name];
+    if(pr && typeof pr.weight !== "number"){
+      const parsed = parseFloat(pr.weight);
+      if(!isNaN(parsed) && parsed > 0 && parsed < 2000){
+        STATE.prs[name].weight = parsed;
+      } else {
+        delete STATE.prs[name];
+      }
+    }
+  });
+  setGym(STATE.gym);
+}
+let tmpl = null;
+let gym  = "gym";   // overwritten once db loads
+let workout = [];
+let locked = {};
+let expandedIdx = null;
+let filter = "All";
+let states = {};
+let cardioSelected = null;
+let cardioCompleted = false;
+let activeTab = "workout";
+
+// ═══════════════════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════════════════
+const TC={
+  Machine:      {bg:"rgba(74,156,232,.12)", text:"#4a9ce8",border:"rgba(74,156,232,.25)"},
+  Smith:        {bg:"rgba(232,196,74,.12)", text:"#e8c44a",border:"rgba(232,196,74,.25)"},
+  Cable:        {bg:"rgba(196,125,232,.12)",text:"#c47de8",border:"rgba(196,125,232,.25)"},
+  "Free Weight":{bg:"rgba(126,200,160,.12)",text:"#7ec8a0",border:"rgba(126,200,160,.25)"},
+  Bodyweight:   {bg:"rgba(255,255,255,.07)", text:"#aaa",  border:"rgba(255,255,255,.14)"},
+};
+const MC={
+  Chest:"#e8654a","Upper Chest":"#e8654a","Lower Chest":"#e8654a","Chest/Triceps":"#e87a4a",
+  Shoulders:"#c47de8","Side Delts":"#c47de8","Front Delts":"#c47de8","Rear Delts":"#c47de8","Shoulders/Traps":"#c47de8",
+  Triceps:"#e8a44a","Triceps/Chest":"#e8a44a",
+  Lats:"#4a9ce8",Back:"#4a9ce8","Upper Back":"#4a9ce8",Traps:"#4a9ce8","Back/Glutes":"#4a9ce8","Hamstrings/Back":"#4a9ce8",
+  Biceps:"#7ec8a0",Brachialis:"#7ec8a0",
+  "Quads/Glutes":"#c47de8",Quads:"#c47de8","Hamstrings/Glutes":"#c47de8","Hamstrings":"#c47de8",
+  Glutes:"#f0a060","Glutes/Hips":"#f0a060","Glutes/Hamstrings":"#f0a060","Glutes/Inner Thigh":"#f0a060","Glutes/Quads":"#f0a060",
+  "Inner Thigh":"#e8c44a",Calves:"#e8c44a",
+  Abs:"#e8c44a","Lower Abs":"#e8c44a","Core":"#e8c44a","Core/Anti-Rotation":"#e8c44a","Obliques":"#e8c44a","Core/Glutes":"#e8c44a",
+  "Lower Back":"#c47de8",
+};
+
+function getEX(){ return gym==="hotel"?HOTEL_EX:GYM_EX; }
+function getTemplates(){ return gym==="hotel"?HOTEL_TEMPLATES:GYM_TEMPLATES; }
+
+function pickTier(pool,tier,n,exclude){
+  const av=pool.filter(e=>e.tier===tier&&!exclude.includes(e.name));
+  return [...av].sort(()=>Math.random()-.5).slice(0,Math.min(n,av.length));
+}
+function generateWorkout(t){
+  const EX=getEX(); const result=[]; const used=[];
+  for(const[cat,n] of Object.entries(t.compounds||{})){
+    const pool=EX[cat]||[];
+    const picked=pickTier(pool,"compound",n,used);
+    picked.forEach(e=>{result.push({...e,_cat:cat});used.push(e.name);});
+    if(picked.length<n){
+      const extra=pickTier(pool,"accessory",n-picked.length,used);
+      extra.forEach(e=>{result.push({...e,_cat:cat});used.push(e.name);});
+    }
+  }
+  for(const[cat,n] of Object.entries(t.accessories||{})){
+    const pool=EX[cat]||[];
+    const picked=pickTier(pool,"accessory",n,used);
+    picked.forEach(e=>{result.push({...e,_cat:cat});used.push(e.name);});
+  }
+  return result;
+}
+function reshuffleWorkout(cur,lk,t){
+  const EX=getEX(); const result=[...cur];
+  const usedNames=cur.filter((_,i)=>lk[i]).map(e=>e.name);
+  const bycat={};
+  result.forEach((e,i)=>{
+    if(!lk[i]){
+      if(!bycat[e._cat]) bycat[e._cat]={};
+      if(!bycat[e._cat][e.tier]) bycat[e._cat][e.tier]=[];
+      bycat[e._cat][e.tier].push(i);
+    }
+  });
+  for(const[cat,tiers] of Object.entries(bycat)){
+    const pool=EX[cat]||[];
+    for(const[tier,indices] of Object.entries(tiers)){
+      const fresh=[...pool].filter(e=>e.tier===tier&&!usedNames.includes(e.name)).sort(()=>Math.random()-.5);
+      indices.forEach((si,j)=>{if(fresh[j]){result[si]={...fresh[j],_cat:cat};usedNames.push(fresh[j].name);}});
+    }
+  }
+  return result;
+}
+
+function getWeekKey(){
+  const d=new Date(); const jan1=new Date(d.getFullYear(),0,1);
+  const wk=Math.ceil((((d-jan1)/86400000)+jan1.getDay()+1)/7);
+  return `${d.getFullYear()}-W${wk}`;
+}
+function getPhase(){
+  const w=STATE.planWeek;
+  if(w<=3) return 0; if(w<=6) return 1; if(w<=9) return 2; return 3;
+}
+
+function lockSVG(on,color){
+  return on
+    ?`<svg width="12" height="12" viewBox="0 0 24 24" fill="${color}"><path d="M18 10V7a6 6 0 0 0-12 0v3H4v14h16V10h-2zm-8-3a2 2 0 1 1 4 0v3h-4V7zm2 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>`
+    :`<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+}
+
+function fmtDate(iso){
+  if(!iso) return "";
+  const d=new Date(iso); return d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// GYM TOGGLE
+// ═══════════════════════════════════════════════════════════════════════════
+function setGym(g){
+  gym=g; STATE.gym=g; save();
+  document.getElementById("btn-gym").className="gym-btn"+(g==="gym"?" active":"");
+  document.getElementById("btn-hotel").className="gym-btn"+(g==="hotel"?" active":"");
+  document.getElementById("sub-text").textContent=g==="hotel"?"Hotel Gym · Dumbbells & Treadmill":"Hypertrophy · Planet Fitness · Let's Get Swole";
+  document.getElementById("mode-row").style.display=g==="gym"?"flex":"none";
+  tmpl=null; workout=[]; locked={}; expandedIdx=null; filter="All"; states={}; cardioSelected=null; cardioCompleted=false;
+  renderGrid(); renderWorkout();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════════════════════════════
+function showTab(t){
+  activeTab=t;
+  ["workout","plan","progress"].forEach(id=>{
+    document.getElementById("tab-"+id).style.display=id===t?"block":"none";
+  });
+  document.querySelectorAll(".nav-tab").forEach((el,i)=>{
+    el.className="nav-tab"+(["workout","plan","progress"][i]===t?" active":"");
+  });
+  if(t==="plan") renderPlan();
+  if(t==="progress"){renderProgress();populateChartSelect();}
+}
+
+function toggleHistoryDropdown(){
+  const body = document.getElementById("history-dropdown-body");
+  const chev = document.getElementById("history-chevron");
+  const isOpen = body.style.display !== "none";
+  if(isOpen){
+    body.style.display = "none";
+    chev.className = "history-dropdown-chevron";
+  } else {
+    populateHistoryDropdown();
+    body.style.display = "block";
+    chev.className = "history-dropdown-chevron open";
+  }
+}
+
+function populateHistoryDropdown(){
+  const body = document.getElementById("history-dropdown-body");
+  const recent = [...STATE.history].reverse().slice(0, 20);
+  if(!recent.length){
+    body.innerHTML = `<div class="history-empty">No workouts logged yet.</div>`;
+    return;
+  }
+  // Group by week
+  const byWeek = {};
+  recent.forEach(h=>{
+    const d = new Date(h.date);
+    const jan1 = new Date(d.getFullYear(),0,1);
+    const wk = Math.ceil((((d-jan1)/86400000)+jan1.getDay()+1)/7);
+    const key = `${d.getFullYear()}-W${wk}`;
+    if(!byWeek[key]) byWeek[key]=[];
+    byWeek[key].push(h);
+  });
+  let html = "";
+  Object.entries(byWeek).forEach(([wk, entries])=>{
+    html += `<div class="history-week"><div class="history-week-label">${wk}</div>`;
+    entries.forEach(h=>{
+      const icon = h.gym==="hotel"?"🏨":"🏋️";
+      const exList = h.exercises ? h.exercises.slice(0,4).join(", ")+(h.exercises.length>4?` +${h.exercises.length-4} more`:"") : "";
+      html += `<div class="history-entry">
+        <span class="history-entry-icon">${icon}</span>
+        <div class="history-entry-main">
+          <div class="history-entry-label">${h.label}</div>
+          <div class="history-entry-date">${fmtDate(h.date)}</div>
+          ${exList?`<div class="history-entry-exercises">${exList}</div>`:""}
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  body.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PLAN BAR (on workout tab)
+// ═══════════════════════════════════════════════════════════════════════════
+function renderPlanBar(){
+  const bar=document.getElementById("plan-bar");
+  bar.style.display="block";
+  const ph=PHASES[getPhase()];
+  const wk=STATE.weekDays[getWeekKey()]||[];
+  const daysTarget=STATE.planWeek<=3?3:STATE.planWeek<=6?4:5;
+  // Compress: show how many done this week
+  document.getElementById("plan-next-label").textContent=`Phase ${ph.num}: ${ph.name} · Week ${STATE.planWeek} of 12 · ${wk.length}/${daysTarget} days this week`;
+  const dots=document.getElementById("plan-week-dots");
+  dots.innerHTML="";
+  for(let i=0;i<daysTarget;i++){
+    const d=document.createElement("div");
+    d.className="plan-day"+(i<wk.length?" done":"");
+    dots.appendChild(d);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDER GRID
+// ═══════════════════════════════════════════════════════════════════════════
+function renderGrid(){
+  const g=document.getElementById("template-grid");
+  g.innerHTML="";
+  getTemplates().forEach(t=>{
+    const b=document.createElement("button");
+    b.className="template-btn";
+    const sel=tmpl?.id===t.id;
+    b.style.cssText=sel?`border-color:${t.color};background:linear-gradient(135deg,${t.color}20,${t.color}06);box-shadow:0 0 0 1px ${t.color}44,0 6px 24px ${t.color}14`:"";
+    b.innerHTML=`<span class="t-icon" style="color:${t.color}">${t.icon}</span><span class="t-label">${t.label}</span><span class="t-desc">${t.description}</span>`;
+    b.onclick=()=>{tmpl=t;workout=generateWorkout(t);locked={};expandedIdx=null;filter="All";states={};cardioSelected=null;cardioCompleted=false;renderWorkout();};
+    g.appendChild(b);
+  });
+  renderPlanBar();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDER WORKOUT
+// ═══════════════════════════════════════════════════════════════════════════
+function renderWorkout(){
+  const sec=document.getElementById("workout-section");
+  if(!workout.length){sec.style.display="none";return;}
+  sec.style.display="block";
+  const color=tmpl.color;
+  document.getElementById("workout-meta").textContent=`${tmpl.label} · ${workout.length} exercises · ${gym==="hotel"?"Hotel Gym 🏨":"Planet Fitness 🏋️"}`;
+
+  const lc=Object.values(locked).filter(Boolean).length;
+  const sb=document.getElementById("shuffle-btn");
+  sb.textContent=`↻ Shuffle${lc>0?` (${workout.length-lc} unlocked)`:""}`;
+  sb.onclick=()=>{
+    const nw=reshuffleWorkout(workout,locked,tmpl);
+    const nl={};nw.forEach((e,i)=>{if(locked[i]&&e.name===workout[i]?.name)nl[i]=true;});
+    workout=nw;locked=nl;expandedIdx=null;filter="All";states={};renderWorkout();
+  };
+  const lh=document.getElementById("lock-hint");
+  lh.style.display=lc>0?"block":"none";
+  if(lc>0) lh.textContent=`🔒 ${lc} locked · tap to unlock`;
+
+  const types=["All",...new Set(workout.map(e=>e.type))];
+  const fr=document.getElementById("filter-row");
+  fr.innerHTML="";
+  if(types.length>2){
+    types.forEach(t=>{
+      const b=document.createElement("button");
+      b.className="filter-pill"+(filter===t?" active":"");
+      b.textContent=t;
+      b.onclick=()=>{filter=t;renderWorkout();};
+      fr.appendChild(b);
+    });
+  }
+  document.getElementById("hint-banner").style.display=lc===0?"flex":"none";
+
+  const visible=filter==="All"?workout:workout.filter(e=>e.type===filter);
+  const list=document.getElementById("exercise-list");
+  list.innerHTML="";
+
+  visible.forEach((ex,vi)=>{
+    const ri=workout.indexOf(ex);
+    const isOpen=expandedIdx===ri;
+    const isLocked=!!locked[ri];
+    const tc=TC[ex.type]||TC.Bodyweight;
+    const mc=MC[ex.muscle]||"#aaa";
+    if(!states[ri]) states[ri]={checked:Array(ex.sets).fill(false),w:STATE.weights[ex.name]||Array(ex.sets).fill("")};
+    const st=states[ri];
+    const done=st.checked.filter(Boolean).length;
+    const allDone=done===ex.sets;
+    const lw=STATE.weights[ex.name]||[];
+    const hasLast=lw.some(w=>w&&w!=="");
+    const pr=STATE.prs[ex.name];
+    const card=document.createElement("div");
+    card.className="card"+(allDone?" all-done":"");
+    card.style.cssText=`animation-delay:${vi*40}ms;border-color:${isLocked?color+"77":isOpen?"rgba(255,255,255,.14)":"rgba(255,255,255,.06)"};background:${isLocked?`linear-gradient(135deg,${color}0a,rgba(255,255,255,.02))`:"rgba(255,255,255,.022)"};`;
+
+    const top=document.createElement("div"); top.className="card-top";
+    const lb=document.createElement("button"); lb.className="lock-btn";
+    lb.style.cssText=`border-color:${isLocked?color+"55":"rgba(255,255,255,.1)"};background:${isLocked?color+"22":"transparent"}`;
+    lb.innerHTML=lockSVG(isLocked,color); lb.title=isLocked?"Unlock":"Lock this exercise";
+    lb.onclick=()=>{locked[ri]=!locked[ri];renderWorkout();};
+
+    const main=document.createElement("div"); main.className="card-main";
+    const dc=document.createElement("div"); dc.className="dots-col";
+    st.checked.forEach(d=>{
+      const dot=document.createElement("div"); dot.className="dot";
+      dot.style.background=d?color:"rgba(255,255,255,.12)"; dc.appendChild(dot);
+    });
+    const info=document.createElement("div"); info.style="flex:1;min-width:0";
+    const compBadge=ex.tier==="compound"?`<span class="compound-badge">COMPOUND</span>`:"";
+    const prTag=pr?`<span class="pr-badge" title="PR: ${pr.weight}lbs on ${fmtDate(pr.date)}">🏆</span>`:"";
+    info.innerHTML=`<div class="ex-name">${ex.name}${compBadge}${prTag}</div><div class="ex-meta">${ex.sets}×${ex.reps}${hasLast?`<span class="last-weight">· last: ${lw.map(w=>w||"—").join("/")} lbs</span>`:""}</div>`;
+    main.appendChild(dc); main.appendChild(info);
+    main.onclick=()=>{expandedIdx=isOpen?null:ri;renderWorkout();};
+
+    const right=document.createElement("div"); right.className="card-right";
+    right.innerHTML=`<span class="type-tag" style="background:${tc.bg};color:${tc.text};border-color:${tc.border}">${ex.type}</span><span class="chevron${isOpen?" open":""}">›</span>`;
+    right.onclick=()=>{expandedIdx=isOpen?null:ri;renderWorkout();};
+
+    top.appendChild(lb); top.appendChild(main); top.appendChild(right);
+    card.appendChild(top);
+
+    const ht=document.createElement("div"); ht.className="how-to"; ht.textContent=ex.how;
+    card.appendChild(ht);
+
+    if(isLocked){
+      const badge=document.createElement("div"); badge.className="locked-badge";
+      badge.style.color=color; badge.textContent="🔒 Locked in"; card.appendChild(badge);
+    }
+
+    if(isOpen){
+      const exp=document.createElement("div"); exp.className="expanded";
+      const mr=document.createElement("div"); mr.className="muscle-row";
+      mr.innerHTML=`<span class="muscle-label">TARGET</span><span class="muscle-val" style="color:${mc}">● ${ex.muscle}</span>`;
+      exp.appendChild(mr);
+      const nb=document.createElement("div"); nb.className="notes-box";
+      nb.innerHTML=`<span style="font-size:13px;flex-shrink:0;margin-top:1px">💡</span><span class="notes-text">${ex.notes}</span>`;
+      exp.appendChild(nb);
+      if(pr){
+        const prBox=document.createElement("div");
+        prBox.style.cssText="display:flex;align-items:center;gap:8px;background:rgba(240,160,96,.08);border:1px solid rgba(240,160,96,.2);border-radius:8px;padding:8px 11px;font-size:12px;color:#f0a060";
+        prBox.innerHTML=`🏆 <strong>PR: ${pr.weight} lbs</strong> &nbsp;·&nbsp; ${fmtDate(pr.date)}`;
+        exp.appendChild(prBox);
+      }
+      const sh=document.createElement("div"); sh.className="set-header";
+      sh.innerHTML="<span>SET</span><span>REPS</span><span>WEIGHT (lbs)</span><span>DONE</span>";
+      exp.appendChild(sh);
+      for(let si=0;si<ex.sets;si++){
+        const sr=document.createElement("div"); sr.className="set-row";
+        sr.style.cssText=`background:${st.checked[si]?color+"12":"rgba(255,255,255,.022)"};border-color:${st.checked[si]?color+"33":"rgba(255,255,255,.06)"}`;
+        const sn=document.createElement("span"); sn.className="set-num"; sn.textContent=si+1;
+        const rp=document.createElement("span"); rp.className="set-reps"; rp.textContent=ex.reps;
+        const inp=document.createElement("input");
+        inp.type="number"; inp.inputMode="numeric"; inp.placeholder="0";
+        inp.className="weight-input"; inp.value=st.w[si]||"";
+        inp.onclick=e=>e.stopPropagation();
+        inp.oninput=e=>{
+          // Always store as trimmed string
+          st.w[si] = e.target.value.trim();
+          STATE.weights[ex.name] = st.w.map(v => v===undefined?"":String(v));
+          save();
+        };
+        const ck=document.createElement("button"); ck.className="set-check";
+        ck.style.cssText=`background:${st.checked[si]?color:"transparent"};border-color:${st.checked[si]?color:"rgba(255,255,255,.18)"}`;
+        if(st.checked[si]) ck.textContent="✓";
+        ck.onclick=e=>{
+          e.stopPropagation();
+          st.checked[si]=!st.checked[si];
+          // Only check for PR when marking a set DONE, not when unchecking
+          if(st.checked[si]){
+            // Scan every set weight for this exercise and take the max
+            const maxW = st.w
+              .map(v => parseFloat(v))
+              .filter(v => !isNaN(v) && v > 0)
+              .reduce((a,b) => Math.max(a,b), 0);
+            if(maxW > 0){
+              const curPR = STATE.prs[ex.name];
+              const curWeight = curPR ? parseFloat(curPR.weight) : 0;
+              if(maxW > curWeight){
+                STATE.prs[ex.name] = {
+                  weight: maxW,
+                  date: new Date().toISOString().split("T")[0]
+                };
+                save();
+              }
+            }
+          }
+          renderWorkout();
+        };
+        sr.appendChild(sn); sr.appendChild(rp); sr.appendChild(inp); sr.appendChild(ck);
+        exp.appendChild(sr);
+      }
+      const sp=document.createElement("div"); sp.className="set-progress";
+      sp.innerHTML=`<div class="set-progress-track"><div class="set-progress-fill" style="width:${(done/ex.sets)*100}%;background:${color}"></div></div><span class="set-progress-label">${done}/${ex.sets} sets</span>`;
+      exp.appendChild(sp);
+      card.appendChild(exp);
+    }
+    list.appendChild(card);
+  });
+
+  renderCardio();
+  renderCompleteDay();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// COMPLETE DAY BUTTON
+// ═══════════════════════════════════════════════════════════════════════════
+function renderCompleteDay(){
+  const cb = document.getElementById("complete-banner");
+  if(!workout.length){ cb.style.display="none"; return; }
+  const color = tmpl.color;
+  const today = new Date().toISOString().split("T")[0];
+  const alreadyLogged = STATE.history.find(h=>h.date===today&&h.type===tmpl.id);
+
+  if(alreadyLogged){
+    cb.style.cssText=`display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,${color}14,${color}04);border:1px solid ${color}33;border-radius:13px;padding:14px 16px;margin-top:14px`;
+    cb.innerHTML=`<span style="font-size:28px">🏆</span><div><div class="complete-title" style="color:${color}">Day Complete!</div><div class="complete-sub">Logged · Rest up and grow.</div></div>`;
+  } else {
+    cb.style.cssText=`display:block;margin-top:14px`;
+    cb.innerHTML=`
+      <button onclick="completeDay()" style="width:100%;padding:16px;background:linear-gradient(135deg,${color}33,${color}18);border:1px solid ${color}66;border-radius:13px;color:#fff;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:.04em;font-family:'Outfit',sans-serif">
+        ✅ &nbsp; Mark Day Complete
+      </button>
+      <p style="text-align:center;font-size:11px;color:#555;margin-top:8px;font-family:'Space Mono',monospace;letter-spacing:.06em">TAP WHEN YOU'RE DONE FOR THE DAY</p>
+    `;
+  }
+}
+
+function completeDay(){
+  logWorkout();
+  renderCompleteDay();
+  renderPlanBar();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CARDIO
+// ═══════════════════════════════════════════════════════════════════════════
+function renderCardio(){
+  const sec=document.getElementById("cardio-section");
+  const options=CARDIO[gym]||CARDIO.gym;
+  let html=`<div class="cardio-card"><div class="cardio-header"><span class="cardio-icon">🫀</span><div><div class="cardio-title">Cardio Finisher</div><div class="cardio-sub">10–15 min · fat burn · pick your machine</div></div></div><div class="cardio-options">`;
+  options.forEach(opt=>{
+    const active=cardioSelected===opt.id;
+    const done=cardioCompleted&&active;
+    html+=`<div class="cardio-opt${active?" active":""}" onclick="selectCardio('${opt.id}')">
+      <span class="cardio-opt-icon">${opt.icon}</span>
+      <div style="flex:1"><div class="cardio-opt-name">${opt.name}</div><div class="cardio-opt-desc">${opt.desc}</div></div>
+      <div class="cardio-check" style="background:${done?"#7ec8a0":"transparent"};border-color:${done?"#7ec8a0":active?"rgba(126,200,160,.4)":"rgba(255,255,255,.18)"}">${done?"✓":""}</div>
+    </div>`;
+  });
+  if(cardioSelected&&!cardioCompleted){
+    html+=`<button onclick="completeCardio()" style="margin-top:6px;width:100%;padding:11px;background:rgba(126,200,160,.15);border:1px solid rgba(126,200,160,.3);border-radius:9px;color:#7ec8a0;font-weight:600;font-size:13px;cursor:pointer;letter-spacing:.02em">✓ Mark Cardio Complete</button>`;
+  }
+  html+=`</div></div>`;
+  sec.innerHTML=html;
+}
+
+function selectCardio(id){
+  if(cardioCompleted) return;
+  cardioSelected=id; renderWorkout();
+}
+
+function completeCardio(){
+  if(!cardioSelected) return;
+  cardioCompleted=true;
+  STATE.cardioLog.push({date:new Date().toISOString().split("T")[0],type:cardioSelected});
+  save(); renderWorkout();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LOG WORKOUT
+// ═══════════════════════════════════════════════════════════════════════════
+function logWorkout(){
+  const today = new Date().toISOString().split("T")[0];
+  const already = STATE.history.find(h=>h.date===today&&h.type===tmpl.id&&h.gym===gym);
+  if(already) return;
+  STATE.history.push({
+    date: today,
+    type: tmpl.id,
+    gym,
+    label: tmpl.label,
+    exercises: workout.map(e=>e.name),
+  });
+  // Mark day in week plan
+  const wk = getWeekKey();
+  if(!STATE.weekDays[wk]) STATE.weekDays[wk] = [];
+  if(!STATE.weekDays[wk].includes(tmpl.id)) STATE.weekDays[wk].push(tmpl.id);
+  save();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PLAN TAB
+// ═══════════════════════════════════════════════════════════════════════════
+function renderPlan(){
+  const phIdx=getPhase();
+  const ph=PHASES[phIdx];
+  const card=document.getElementById("current-phase-card");
+  card.innerHTML=`<div class="phase-header"><span class="phase-num">PHASE ${ph.num}</span><div><div class="phase-name">${ph.name}</div><div class="phase-weeks">${ph.weeks}</div></div></div><div class="phase-desc">${ph.desc}</div><div class="phase-targets">${ph.targets.map(t=>`<span class="phase-target">${t}</span>`).join("")}</div>`;
+
+  const pct=Math.round((STATE.planWeek-1)/12*100);
+  document.getElementById("plan-fill").style.width=pct+"%";
+  document.getElementById("plan-fill-label").textContent=`Week ${STATE.planWeek} of 12 · ${Math.round(pct)}% complete`;
+
+  // Week schedule
+  const wg=document.getElementById("week-grid");
+  wg.innerHTML="";
+  const daysTarget=STATE.planWeek<=3?3:STATE.planWeek<=6?4:5;
+  const todayDay=new Date().getDay(); // 0=Sun
+  const dayNames=["MON","TUE","WED","THU","FRI"];
+  const schedule=daysTarget===3?["MON","WED","FRI"]:daysTarget===4?["MON","TUE","THU","FRI"]:["MON","TUE","WED","THU","FRI"];
+  const wkDone=STATE.weekDays[getWeekKey()]||[];
+  const SPLITS={3:ph.days3,4:[...ph.days5.slice(0,4)],5:ph.days5};
+  const split=SPLITS[daysTarget]||ph.days3;
+  dayNames.forEach((d,i)=>{
+    const card2=document.createElement("div");
+    const isScheduled=schedule.includes(d);
+    const splitIdx=schedule.indexOf(d);
+    const splitType=isScheduled?split[splitIdx]:"rest";
+    const t=getTemplates().find(x=>x.id===splitType);
+    const isDone=isScheduled&&wkDone.includes(splitType);
+    const isToday=i+1===todayDay; // Mon=1
+    card2.className="week-day-card"+(isDone?" done":isToday?" today":isScheduled?"":" rest");
+    card2.innerHTML=`<div class="week-day-name">${d}</div><div class="week-day-icon">${isDone?"✅":isScheduled?(t?.icon||"◆"):"😴"}</div><div class="week-day-type" style="color:${isDone?"#4a9ce8":isScheduled?(t?.color||"#666"):"#333"}">${isDone?"Done":isScheduled?(t?.label||splitType):"Rest"}</div>`;
+    if(isScheduled&&!isDone){
+      card2.onclick=()=>{
+        if(t){tmpl=t;workout=generateWorkout(t);locked={};expandedIdx=null;filter="All";states={};cardioSelected=null;cardioCompleted=false;}
+        showTab("workout");renderGrid();renderWorkout();
+      };
+      card2.style.cursor="pointer";
+    }
+    wg.appendChild(card2);
+  });
+
+  // Advance week button
+  const adv=document.getElementById("all-phases")||document.createElement("div");
+  adv.innerHTML="";
+  // Week advance control
+  const advRow=document.createElement("div");
+  advRow.style="display:flex;gap:8px;align-items:center;margin-bottom:20px";
+  advRow.innerHTML=`
+    <button onclick="changeWeek(-1)" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#aaa;padding:8px 14px;cursor:pointer;font-size:13px">← Prev Week</button>
+    <span style="flex:1;text-align:center;font-family:'Space Mono',monospace;font-size:11px;color:#555">WEEK ${STATE.planWeek} / 12</span>
+    <button onclick="changeWeek(1)" style="background:rgba(74,156,232,.1);border:1px solid rgba(74,156,232,.22);border-radius:8px;color:#4a9ce8;padding:8px 14px;cursor:pointer;font-size:13px">Next Week →</button>
+  `;
+  adv.appendChild(advRow);
+
+  // All phases
+  const phLabel=document.createElement("p"); phLabel.className="section-label"; phLabel.style="margin-top:4px"; phLabel.textContent="ALL PHASES";
+  adv.appendChild(phLabel);
+  PHASES.forEach((p,i)=>{
+    const pc=document.createElement("div"); pc.className="phase-card";
+    pc.style.opacity=i===phIdx?"1":"0.5";
+    pc.style.borderColor=i===phIdx?"rgba(74,156,232,.3)":"rgba(255,255,255,.06)";
+    pc.innerHTML=`<div class="phase-header"><span class="phase-num">${i===phIdx?"▶ ":""}PHASE ${p.num}</span><div><div class="phase-name">${p.name}</div><div class="phase-weeks">${p.weeks}</div></div></div><div class="phase-desc">${p.desc}</div><div class="phase-targets">${p.targets.map(t=>`<span class="phase-target">${t}</span>`).join("")}</div>`;
+    adv.appendChild(pc);
+  });
+  document.getElementById("all-phases").innerHTML=adv.innerHTML;
+}
+
+function changeWeek(d){
+  STATE.planWeek=Math.max(1,Math.min(12,STATE.planWeek+d));
+  save(); renderPlan();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PROGRESS TAB
+// ═══════════════════════════════════════════════════════════════════════════
+function renderProgress(){
+  // Stats
+  const sg=document.getElementById("stats-grid");
+  const totalSessions=STATE.history.length;
+  const totalPRs=Object.keys(STATE.prs).length;
+  const thisWeekSessions=(STATE.weekDays[getWeekKey()]||[]).length;
+  sg.innerHTML=`
+    <div class="stat-card"><div class="stat-val">${totalSessions}</div><div class="stat-label">Total Sessions</div></div>
+    <div class="stat-card"><div class="stat-val">${thisWeekSessions}</div><div class="stat-label">This Week</div></div>
+    <div class="stat-card"><div class="stat-val">${totalPRs}</div><div class="stat-label">PRs Set 🏆</div></div>
+  `;
+
+  // PRs
+  const prl=document.getElementById("pr-list");
+  const prEntries=Object.entries(STATE.prs).sort((a,b)=>new Date(b[1].date)-new Date(a[1].date));
+  if(!prEntries.length){
+    prl.innerHTML=`<div class="empty-state">No PRs yet. Log some weights and they'll appear here.</div>`;
+  } else {
+    prl.innerHTML=prEntries.slice(0,15).map(([name,pr])=>
+      `<div class="pr-row"><span class="pr-name">${name}</span><span class="pr-weight">${pr.weight} lbs</span><span class="pr-date">${fmtDate(pr.date)}</span></div>`
+    ).join("");
+  }
+
+  // History
+  const hl=document.getElementById("history-list");
+  const hist=[...STATE.history].reverse().slice(0,20);
+  if(!hist.length){
+    hl.innerHTML=`<div class="empty-state">No workouts logged yet. Complete a full session to log it.</div>`;
+  } else {
+    hl.innerHTML=hist.map(h=>
+      `<div class="history-row"><span class="history-date">${fmtDate(h.date)}</span><span class="history-type">${h.label} ${h.gym==="hotel"?"🏨":"🏋️"}</span><span class="history-sets">${h.sets||"—"} sets</span></div>`
+    ).join("");
+  }
+}
+
+function populateChartSelect(){
+  const sel=document.getElementById("chart-ex-select");
+  const exNames=Object.keys(STATE.weights).filter(n=>STATE.weights[n].some(w=>w&&w!==""));
+  const cur=sel.value;
+  sel.innerHTML=`<option value="">Select an exercise...</option>`+exNames.map(n=>`<option value="${n}" ${n===cur?"selected":""}>${n}</option>`).join("");
+  if(exNames.length&&!cur) sel.value=exNames[0];
+  renderChart();
+}
+
+function renderChart(){
+  const sel=document.getElementById("chart-ex-select");
+  const ex=sel.value;
+  const canvas=document.getElementById("progress-chart");
+  const ctx=canvas.getContext("2d");
+  canvas.width=canvas.offsetWidth*window.devicePixelRatio||600;
+  canvas.height=160*window.devicePixelRatio||160;
+  ctx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);
+  const W=canvas.offsetWidth||300, H=160;
+  ctx.clearRect(0,0,W,H);
+
+  if(!ex||!STATE.weights[ex]){
+    ctx.fillStyle="#555"; ctx.font="13px Outfit, sans-serif";
+    ctx.fillText("Select an exercise to see its progress chart",20,80);
+    return;
+  }
+
+  // Build data — use max weight per session from history + current
+  // For simplicity use the stored weight array as a single "session" snapshot
+  const weights=STATE.weights[ex].map(w=>parseFloat(w)||0).filter(w=>w>0);
+  if(!weights.length){
+    ctx.fillStyle="#555"; ctx.font="13px Outfit, sans-serif";
+    ctx.fillText("No weight data logged for this exercise yet",20,80);
+    return;
+  }
+
+  // We'll chart history entries that have weight snapshots
+  // Gather per-session max weights from history logs + current
+  const sessionData=[];
+  STATE.history.forEach(h=>{
+    // We don't store per-session per-exercise yet — use current as latest point
+  });
+  // For now plot the set-by-set weights from the last logged session
+  const pts=weights;
+  const maxW=Math.max(...pts);
+  const minW=Math.min(...pts);
+  const pad={t:16,r:16,b:24,l:44};
+  const chartW=W-pad.l-pad.r, chartH=H-pad.t-pad.b;
+  const yRange=maxW-minW||10;
+
+  // Grid lines
+  ctx.strokeStyle="rgba(255,255,255,.06)";
+  ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+chartH*(1-i/4);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+chartW,y); ctx.stroke();
+    ctx.fillStyle="#555"; ctx.font=`10px Space Mono, monospace`;
+    ctx.textAlign="right";
+    ctx.fillText((minW+yRange*(i/4)).toFixed(0),pad.l-6,y+4);
+  }
+
+  // Line
+  const stepX=pts.length>1?chartW/(pts.length-1):chartW;
+  ctx.beginPath();
+  pts.forEach((v,i)=>{
+    const x=pad.l+i*stepX;
+    const y=pad.t+chartH*(1-(v-minW)/(yRange||1));
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle="#4a9ce8"; ctx.lineWidth=2; ctx.stroke();
+
+  // Fill
+  ctx.lineTo(pad.l+(pts.length-1)*stepX,pad.t+chartH);
+  ctx.lineTo(pad.l,pad.t+chartH);
+  ctx.closePath();
+  const grad=ctx.createLinearGradient(0,pad.t,0,pad.t+chartH);
+  grad.addColorStop(0,"rgba(74,156,232,.25)"); grad.addColorStop(1,"rgba(74,156,232,.02)");
+  ctx.fillStyle=grad; ctx.fill();
+
+  // Dots
+  pts.forEach((v,i)=>{
+    const x=pad.l+i*stepX;
+    const y=pad.t+chartH*(1-(v-minW)/(yRange||1));
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fillStyle="#4a9ce8"; ctx.fill();
+    ctx.fillStyle="#e8e8e8"; ctx.font="10px Space Mono, monospace"; ctx.textAlign="center";
+    ctx.fillText(v,x,y-8);
+  });
+
+  // X labels — set numbers
+  ctx.fillStyle="#555"; ctx.font="10px Space Mono, monospace"; ctx.textAlign="center";
+  pts.forEach((_,i)=>{
+    const x=pad.l+i*stepX;
+    ctx.fillText(`S${i+1}`,x,H-4);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EXPORT / IMPORT
+// ═══════════════════════════════════════════════════════════════════════════
+function exportData(){
+  const exportObj = {
+    exportedAt: new Date().toISOString(),
+    appVersion: "gym-builder-v3",
+    planWeek: STATE.planWeek,
+    planStartDate: STATE.planStartDate,
+    gym: STATE.gym,
+    weights: STATE.weights,
+    prs: STATE.prs,
+    history: STATE.history,
+    weekDays: STATE.weekDays,
+    cardioLog: STATE.cardioLog,
+    // Summary for easy reading in chat
+    summary: {
+      totalSessions: STATE.history.length,
+      totalPRs: Object.keys(STATE.prs).length,
+      currentPhase: getPhase()+1,
+      topLifts: Object.entries(STATE.prs)
+        .sort((a,b)=>b[1].weight-a[1].weight)
+        .slice(0,10)
+        .map(([name,pr])=>({exercise:name, prLbs:pr.weight, date:pr.date})),
+      recentSessions: [...STATE.history].reverse().slice(0,10),
+      weeklyFrequency: Object.entries(STATE.weekDays)
+        .sort((a,b)=>a[0].localeCompare(b[0]))
+        .map(([week,days])=>({week, daysCompleted:days.length, workouts:days})),
+    }
+  };
+
+  const json = JSON.stringify(exportObj, null, 2);
+  const date = new Date().toISOString().split("T")[0];
+  const filename = `gym-builder-${date}.json`;
+  _anchorDownload(filename, json);
+}
+
+function _anchorDownload(filename, text){
+  const blob = new Blob([text],{type:"application/json"});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement("a");
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+function importData(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const data = JSON.parse(e.target.result);
+      // Validate it's a gym builder export
+      if(!data.appVersion || !data.appVersion.startsWith("gym-builder")){
+        throw new Error("Not a Gym Builder export");
+      }
+      // Restore state — only overwrite fields that exist in the export
+      if(data.weights)       STATE.weights       = data.weights;
+      if(data.prs)           STATE.prs           = data.prs;
+      if(data.history)       STATE.history       = data.history;
+      if(data.weekDays)      STATE.weekDays      = data.weekDays;
+      if(data.cardioLog)     STATE.cardioLog     = data.cardioLog;
+      if(data.planWeek)      STATE.planWeek      = data.planWeek;
+      if(data.planStartDate) STATE.planStartDate = data.planStartDate;
+      if(data.gym)           { STATE.gym=data.gym; gym=data.gym; }
+      save();
+      // Show success, hide error
+      document.getElementById("import-success").style.display="block";
+      document.getElementById("import-error").style.display="none";
+      // Refresh the progress tab
+      setTimeout(()=>{
+        renderProgress();
+        populateChartSelect();
+        renderPlanBar();
+        document.getElementById("import-success").style.display="none";
+      }, 3000);
+    } catch(err){
+      document.getElementById("import-error").style.display="block";
+      document.getElementById("import-success").style.display="none";
+      setTimeout(()=>{ document.getElementById("import-error").style.display="none"; }, 4000);
+    }
+    // Reset the file input so the same file can be re-imported
+    event.target.value="";
+  };
+  reader.readAsText(file);
+}
+
+function confirmReset(){
+  if(confirm("This will delete ALL your weights, PRs and workout history. Are you sure?")){
+    STATE.weights={};
+    STATE.prs={};
+    STATE.history=[];
+    STATE.weekDays={};
+    STATE.cardioLog=[];
+    STATE.planWeek=1;
+    STATE.planStartDate=new Date().toISOString().split("T")[0];
+    saveToDB();
+    renderProgress();
+    populateChartSelect();
+    renderPlanBar();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BOOT — handled by DOMContentLoaded after SDK loads
+// ═══════════════════════════════════════════════════════════════════════════
+window.addEventListener("DOMContentLoaded", ()=>{ boot(); });
+</script>
+</body>
+</html>
