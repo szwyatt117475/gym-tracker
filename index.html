@@ -149,7 +149,7 @@ canvas{width:100%!important;border-radius:6px}
 
 /* ── PLAN TAB ── */
 .plan-section{margin-bottom:24px}
-.week-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:20px}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:20px}
 .week-day-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .2s}
 .week-day-card.done{border-color:rgba(74,156,232,.4);background:rgba(74,156,232,.08)}
 .week-day-card.today{border-color:rgba(126,200,160,.5);background:rgba(126,200,160,.1)}
@@ -577,9 +577,9 @@ const PHASES = [
     days5:["chest","back","legs","shoulders","full"],
   },
   {
-    num:5, name:"Jiu Jitsu Split",weeks:"Ongoing",
-    desc:"3-day lifting split built around jiu jitsu twice a week. Big muscle groups paired together to maximize efficiency — fewer gym days, full coverage. Keep reps in the 6–10 range and focus on progressive overload each week.",
-    targets:["3 days/week lifting","+ 2 days jiu jitsu","4×6–10 reps","Progressive overload"],
+    num:5, name:"Jiu Jitsu Split", weeks:"Ongoing",
+    desc:"3-day lifting split built around jiu jitsu on Monday and Wednesday. Tue: Chest & Back · Thu: Shoulders & Arms · Sat: Legs. Friday is rest or golf. Keep reps in the 6–10 range and focus on progressive overload each week.",
+    targets:["Tue/Thu/Sat lifting","Mon/Wed jiu jitsu","Fri rest or golf","4×6–10 reps"],
     days3:["chest_back","shoulders_arms","legs"],
     days5:["chest_back","shoulders_arms","legs","full","core"],
   },
@@ -861,7 +861,7 @@ function renderPlanBar(){
   bar.style.display="block";
   const ph=PHASES[getPhase()];
   const wk=STATE.weekDays[getWeekKey()]||[];
-  const daysTarget=STATE.planWeek<=3?3:STATE.planWeek<=6?4:5;
+  const daysTarget=3; // Always 3 lifting days: Tue/Thu/Sat
   // Compress: show how many done this week
   document.getElementById("plan-next-label").textContent=`Phase ${ph.num}: ${ph.name} · Week ${STATE.planWeek} of 12 · ${wk.length}/${daysTarget} days this week`;
   const dots=document.getElementById("plan-week-dots");
@@ -1155,27 +1155,34 @@ function renderPlan(){
   document.getElementById("plan-fill").style.width=pct+"%";
   document.getElementById("plan-fill-label").textContent=`Week ${STATE.planWeek} of 12 · ${Math.round(pct)}% complete`;
 
-  // Week schedule
+  // Week schedule — fixed 7-day BJJ split
   const wg=document.getElementById("week-grid");
   wg.innerHTML="";
-  const daysTarget=STATE.planWeek<=3?3:STATE.planWeek<=6?4:5;
-  const todayDay=new Date().getDay(); // 0=Sun
-  const dayNames=["MON","TUE","WED","THU","FRI"];
-  const schedule=daysTarget===3?["MON","WED","FRI"]:daysTarget===4?["MON","TUE","THU","FRI"]:["MON","TUE","WED","THU","FRI"];
+  const todayDay=new Date().getDay(); // 0=Sun,1=Mon,...,6=Sat
   const wkDone=STATE.weekDays[getWeekKey()]||[];
-  const SPLITS={3:ph.days3,4:[...ph.days5.slice(0,4)],5:ph.days5};
-  const split=SPLITS[daysTarget]||ph.days3;
-  dayNames.forEach((d,i)=>{
+
+  // Mon=0,Tue=1,Wed=2,Thu=3,Fri=4,Sat=5,Sun=6
+  const WEEK_SCHEDULE=[
+    {name:"MON", jsDay:1, type:"bjj",          icon:"🥋", label:"Jiu Jitsu",      color:"#e8654a", isGym:false},
+    {name:"TUE", jsDay:2, type:"chest_back",    icon:"⇅",  label:"Chest & Back",   color:"#e8654a", isGym:true},
+    {name:"WED", jsDay:3, type:"bjj",           icon:"🥋", label:"Jiu Jitsu",      color:"#e8654a", isGym:false},
+    {name:"THU", jsDay:4, type:"shoulders_arms",icon:"◉",  label:"Shoulders & Arms",color:"#c47de8",isGym:true},
+    {name:"FRI", jsDay:5, type:"rest_golf",     icon:"⛳",  label:"Rest / Golf",    color:"#7ec8a0", isGym:false},
+    {name:"SAT", jsDay:6, type:"legs",          icon:"⬇",  label:"Legs",           color:"#7ec8a0", isGym:true},
+    {name:"SUN", jsDay:0, type:"rest",          icon:"😴", label:"Rest",           color:"#333",    isGym:false},
+  ];
+
+  WEEK_SCHEDULE.forEach(day=>{
     const card2=document.createElement("div");
-    const isScheduled=schedule.includes(d);
-    const splitIdx=schedule.indexOf(d);
-    const splitType=isScheduled?split[splitIdx]:"rest";
-    const t=getTemplates().find(x=>x.id===splitType);
-    const isDone=isScheduled&&wkDone.includes(splitType);
-    const isToday=i+1===todayDay; // Mon=1
-    card2.className="week-day-card"+(isDone?" done":isToday?" today":isScheduled?"":" rest");
-    card2.innerHTML=`<div class="week-day-name">${d}</div><div class="week-day-icon">${isDone?"✅":isScheduled?(t?.icon||"◆"):"😴"}</div><div class="week-day-type" style="color:${isDone?"#4a9ce8":isScheduled?(t?.color||"#666"):"#333"}">${isDone?"Done":isScheduled?(t?.label||splitType):"Rest"}</div>`;
-    if(isScheduled&&!isDone){
+    const isDone=day.isGym&&wkDone.includes(day.type);
+    const isToday=todayDay===day.jsDay;
+    card2.className="week-day-card"+(isDone?" done":isToday&&day.isGym?" today":!day.isGym?" rest":"");
+    const displayIcon=isDone?"✅":day.icon;
+    const displayLabel=isDone?"Done":day.label;
+    const displayColor=isDone?"#4a9ce8":day.color;
+    card2.innerHTML=`<div class="week-day-name">${day.name}</div><div class="week-day-icon">${displayIcon}</div><div class="week-day-type" style="color:${displayColor}">${displayLabel}</div>`;
+    if(day.isGym&&!isDone){
+      const t=getTemplates().find(x=>x.id===day.type);
       card2.onclick=()=>{
         if(t){tmpl=t;workout=generateWorkout(t);locked={};expandedIdx=null;filter="All";states={};cardioSelected=null;cardioCompleted=false;}
         showTab("workout");renderGrid();renderWorkout();
