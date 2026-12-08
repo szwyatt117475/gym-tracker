@@ -395,6 +395,16 @@ const GYM_EX = {
     {name:"Concentration Curl",tier:"accessory",sets:3,reps:"12",muscle:"Biceps",type:"Free Weight",how:"Sit on bench, brace elbow against inside of thigh. Curl dumbbell up toward face squeezing hard. Lower fully.",notes:"Forced strict isolation. Great for peak development."},
     {name:"Cable Hammer Curl (Rope)",tier:"accessory",sets:3,reps:"12",muscle:"Brachialis",type:"Cable",how:"Attach rope to low cable. Grab both ends neutral grip. Curl up keeping palms facing each other throughout.",notes:"Neutral grip throughout targets the brachialis."},
   ],
+  forearms:[
+    {name:"Barbell Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Free Weight",how:"Sit on bench, forearms resting on thighs, palms up, barbell in hands hanging past knees. Curl wrists upward as high as possible, squeeze, lower slowly.",notes:"Keep forearms flat on thighs — only your wrists move. Go light and feel the burn."},
+    {name:"Barbell Reverse Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Free Weight",how:"Same position as wrist curl but palms facing down. Extend wrists upward against gravity. Lower with control.",notes:"Hits the extensor muscles on the top of the forearm — often neglected. Prevents elbow issues."},
+    {name:"Dumbbell Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Free Weight",how:"Sit on bench, forearm resting on thigh, palm up, dumbbell in hand. Let wrist drop fully, then curl upward squeezing at peak.",notes:"Full range — the stretch at the bottom is where forearm growth happens."},
+    {name:"Cable Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Cable",how:"Attach bar to low cable. Sit in front, forearms on thighs, palms up. Curl wrists upward against cable resistance. Lower slowly.",notes:"Cable keeps constant tension through the full range — better than free weights for isolation."},
+    {name:"Reverse Curl (EZ Bar)",tier:"accessory",sets:3,reps:"12",muscle:"Forearms",type:"Cable",how:"Attach EZ bar to low cable or use barbell. Grip overhand. Curl up with wrists neutral — don't let them break backward. Lower with control.",notes:"Works the brachioradialis hard. Also builds visible forearm thickness."},
+    {name:"Reverse Dumbbell Curl",tier:"accessory",sets:3,reps:"12",muscle:"Forearms",type:"Free Weight",how:"Hold dumbbells with overhand grip (palms down). Curl up keeping wrists straight throughout. Lower slowly.",notes:"The pronated grip shifts the work from biceps to forearms and brachioradialis."},
+    {name:"Farmer's Carry",tier:"accessory",sets:3,reps:"40s",muscle:"Forearms",type:"Free Weight",how:"Pick up a heavy dumbbell in each hand. Walk a set distance or for time keeping shoulders back, core tight, and grip firm. Set down with control.",notes:"One of the best all-around forearm and grip builders. Go heavier than you think."},
+    {name:"Dead Hang",tier:"accessory",sets:3,reps:"30s",muscle:"Forearms",type:"Bodyweight",how:"Hang from a pull-up bar with both hands, arms fully extended. Hold as long as possible with an active grip — don't let the bar slip toward fingertips.",notes:"Builds crushing grip strength and decompresses the spine as a bonus."},
+  ],
   legs:[
     {name:"Smith Machine Squat",tier:"compound",sets:4,reps:"10",muscle:"Quads/Glutes",type:"Smith",how:"Set bar on upper traps. Feet slightly forward of hips, shoulder-width. Sit back and down until thighs are parallel. Drive through heels to stand.",notes:"Position feet slightly forward on Smith — the fixed path requires it."},
     {name:"Smith Machine Sumo Squat",tier:"compound",sets:4,reps:"10",muscle:"Glutes/Inner Thigh",type:"Smith",how:"Wide stance, toes pointed out 45°. Lower until thighs parallel keeping torso upright. Drive through heels and squeeze glutes at the top.",notes:"Wide stance shifts emphasis to glutes and inner thighs."},
@@ -473,6 +483,9 @@ const HOTEL_EX = {
     {name:"Tricep Kickback",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Free Weight",how:"Hinge forward holding dumbbell, upper arm parallel to floor. Extend your forearm straight back until arm is locked out. Squeeze, return.",notes:"Locked-out position is where triceps contract maximally."},
     {name:"Diamond Push-Up",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Bodyweight",how:"Push-up position with hands close together forming a diamond shape. Lower chest toward hands, press back up.",notes:"Narrow hand position maximally recruits the triceps."},
     {name:"Dumbbell Skull Crusher",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Free Weight",how:"Lie flat on bench, dumbbells above face with arms extended. Keeping upper arms stationary, lower dumbbells toward your forehead by bending elbows. Extend back up.",notes:"Go lighter than you think. Keep upper arms pointed straight up."},
+    {name:"Dumbbell Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Free Weight",how:"Sit on bench, forearm resting on thigh, palm up, dumbbell in hand. Let wrist drop fully, then curl upward squeezing at peak.",notes:"Full range — the stretch at the bottom is where forearm growth happens."},
+    {name:"Reverse Dumbbell Curl",tier:"accessory",sets:3,reps:"12",muscle:"Forearms",type:"Free Weight",how:"Hold dumbbells with overhand grip (palms down). Curl up keeping wrists straight throughout. Lower slowly.",notes:"The pronated grip shifts the work from biceps to forearms and brachioradialis."},
+    {name:"Farmer's Carry",tier:"accessory",sets:3,reps:"40s",muscle:"Forearms",type:"Free Weight",how:"Pick up a heavy dumbbell in each hand. Walk a set distance or for time keeping shoulders back, core tight, and grip firm. Set down with control.",notes:"One of the best all-around forearm and grip builders. Go heavier than you think."},
   ],
   legs:[
     {name:"Dumbbell Goblet Squat",tier:"compound",sets:4,reps:"12",muscle:"Quads/Glutes",type:"Free Weight",how:"Hold dumbbell vertically at chest. Feet shoulder-width, toes slightly out. Sit back and down between knees until thighs parallel. Drive through heels.",notes:"Counterbalance lets you sit more upright. Knees out."},
@@ -527,7 +540,7 @@ const GYM_TEMPLATES = [
   {id:"upper",        label:"Upper",           icon:"⬆",color:"#e8c44a",description:"Push + Pull combined",                     compounds:{chest:1,back:1,shoulders:1}, accessories:{chest:1,back:2,triceps:1,biceps:1,shoulders:1}},
   {id:"chest",        label:"Chest",           icon:"◈",color:"#e8654a",description:"Chest focus — compounds + isolation",       compounds:{chest:3},                    accessories:{chest:4,triceps:1}},
   {id:"back",         label:"Back",            icon:"▣",color:"#4a9ce8",description:"Back focus — width + thickness",            compounds:{back:3},                     accessories:{back:3,biceps:2}},
-  {id:"arms",         label:"Arms",            icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps",                         compounds:{biceps:1,triceps:1},         accessories:{biceps:3,triceps:3}},
+  {id:"arms",         label:"Arms",            icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps · Forearms",              compounds:{biceps:1,triceps:1},         accessories:{biceps:2,triceps:2,forearms:2}},
   {id:"shoulders",    label:"Shoulders",       icon:"◉",color:"#c47de8",description:"All three delt heads",                     compounds:{shoulders:2},                accessories:{shoulders:4,triceps:1}},
   {id:"glutes",       label:"Glutes & Hams",   icon:"◆",color:"#f0a060",description:"Glutes & Hamstrings focus",                compounds:{glutes:2},                   accessories:{glutes:4,legs:1}},
   {id:"core",         label:"Core",            icon:"◎",color:"#e8c44a",description:"Abs · Obliques · Stability",               compounds:{},                           accessories:{core:7}},
@@ -540,7 +553,7 @@ const HOTEL_TEMPLATES = [
   {id:"legs",     label:"Legs",         icon:"⬇",color:"#c47de8",description:"Quads · Hams · Glutes",            compounds:{legs:3},                        accessories:{legs:4}},
   {id:"upper",    label:"Upper",        icon:"⬆",color:"#e8c44a",description:"Push + Pull combined",              compounds:{chest:1,back:1,shoulders:1},    accessories:{chest:1,back:1,arms:2,shoulders:1}},
   {id:"full",     label:"Full Body",    icon:"✦",color:"#7ec8a0",description:"Total body dumbbell circuit",       compounds:{chest:1,back:1,legs:1},         accessories:{shoulders:1,arms:2,core:1}},
-  {id:"arms",     label:"Arms",         icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps",                  compounds:{arms:1},                        accessories:{arms:5}},
+  {id:"arms",     label:"Arms",         icon:"⟳",color:"#7ec8a0",description:"Biceps · Triceps · Forearms",       compounds:{arms:1},                        accessories:{arms:3,forearms:2}},
   {id:"core",     label:"Core",         icon:"◎",color:"#e8c44a",description:"Abs · Obliques · Stability",        compounds:{},                              accessories:{core:7}},
 ];
 
@@ -577,7 +590,7 @@ const PHASES = [
     days5:["chest","back","legs","shoulders","full"],
   },
   {
-    num:5, name:"Jiu Jitsu Split", weeks:"Ongoing",
+    num:5, name:"Jiu Jitsu Split",weeks:"Ongoing",
     desc:"3-day lifting split built around jiu jitsu on Monday and Wednesday. Tue: Chest & Back · Thu: Shoulders & Arms · Sat: Legs. Friday is rest or golf. Keep reps in the 6–10 range and focus on progressive overload each week.",
     targets:["Tue/Thu/Sat lifting","Mon/Wed jiu jitsu","Fri rest or golf","4×6–10 reps"],
     days3:["chest_back","shoulders_arms","legs"],
@@ -699,7 +712,7 @@ const MC={
   Shoulders:"#c47de8","Side Delts":"#c47de8","Front Delts":"#c47de8","Rear Delts":"#c47de8","Shoulders/Traps":"#c47de8",
   Triceps:"#e8a44a","Triceps/Chest":"#e8a44a",
   Lats:"#4a9ce8",Back:"#4a9ce8","Upper Back":"#4a9ce8",Traps:"#4a9ce8","Back/Glutes":"#4a9ce8","Hamstrings/Back":"#4a9ce8",
-  Biceps:"#7ec8a0",Brachialis:"#7ec8a0",
+  Biceps:"#7ec8a0",Brachialis:"#7ec8a0",Forearms:"#7ec8a0",
   "Quads/Glutes":"#c47de8",Quads:"#c47de8","Hamstrings/Glutes":"#c47de8","Hamstrings":"#c47de8",
   Glutes:"#f0a060","Glutes/Hips":"#f0a060","Glutes/Hamstrings":"#f0a060","Glutes/Inner Thigh":"#f0a060","Glutes/Quads":"#f0a060",
   "Inner Thigh":"#e8c44a",Calves:"#e8c44a",
