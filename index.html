@@ -337,7 +337,6 @@ const GYM_EX = {
     {name:"Smith Machine Bench Press",tier:"compound",sets:4,reps:"8",muscle:"Chest",type:"Smith",how:"Set the bar at mid-chest height. Lie flat, unrack and lower slowly to your chest. Press straight up and lock out at the top.",notes:"Pause 1 sec on chest for max pec activation. Great for overload."},
     {name:"Smith Machine Incline Bench Press",tier:"compound",sets:4,reps:"8",muscle:"Upper Chest",type:"Smith",how:"Set bench to 30–45° under the Smith bar. Lower the bar to your upper chest/clavicle area, pause, then press straight up.",notes:"Don't set the incline past 45° — shifts too much to shoulders."},
     {name:"Smith Machine Close-Grip Bench Press",tier:"compound",sets:4,reps:"10",muscle:"Chest/Triceps",type:"Smith",how:"Grip the bar slightly inside shoulder-width. Lower to your lower chest with elbows tucked at ~45°. Press up squeezing chest and triceps.",notes:"Best mass builder for triceps while still working inner chest."},
-    {name:"Dumbbell Bench Press",tier:"compound",sets:4,reps:"10",muscle:"Chest",type:"Free Weight",how:"Lie flat, dumbbells just outside shoulders. Lower until they touch chest level, then drive up and slightly inward so they nearly meet at the top.",notes:"Greater range of motion than barbell. Let them drift slightly inward at the top for a chest squeeze."},
     {name:"Incline Dumbbell Press",tier:"compound",sets:4,reps:"10",muscle:"Upper Chest",type:"Free Weight",how:"Set bench to 30–45°. Press dumbbells up and in, stopping just before lockout, then lower slowly for a deep upper pec stretch.",notes:"The stretch at the bottom is where growth happens."},
     {name:"Chest Press Machine",tier:"compound",sets:4,reps:"10",muscle:"Chest",type:"Machine",how:"Adjust seat so handles are at mid-chest. Retract shoulder blades and press forward until arms are nearly straight. Slowly return.",notes:"Great for drop sets at the end of chest day."},
     {name:"Incline Chest Press Machine",tier:"compound",sets:4,reps:"10",muscle:"Upper Chest",type:"Machine",how:"Set seat lower so handles align with upper chest. Press up and slightly forward, squeeze at the top, lower with control.",notes:"Targets the clavicular head. Keep shoulders back and down."},
@@ -483,6 +482,8 @@ const HOTEL_EX = {
     {name:"Tricep Kickback",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Free Weight",how:"Hinge forward holding dumbbell, upper arm parallel to floor. Extend your forearm straight back until arm is locked out. Squeeze, return.",notes:"Locked-out position is where triceps contract maximally."},
     {name:"Diamond Push-Up",tier:"accessory",sets:3,reps:"15",muscle:"Triceps",type:"Bodyweight",how:"Push-up position with hands close together forming a diamond shape. Lower chest toward hands, press back up.",notes:"Narrow hand position maximally recruits the triceps."},
     {name:"Dumbbell Skull Crusher",tier:"accessory",sets:3,reps:"12",muscle:"Triceps",type:"Free Weight",how:"Lie flat on bench, dumbbells above face with arms extended. Keeping upper arms stationary, lower dumbbells toward your forehead by bending elbows. Extend back up.",notes:"Go lighter than you think. Keep upper arms pointed straight up."},
+  ],
+  forearms:[
     {name:"Dumbbell Wrist Curl",tier:"accessory",sets:3,reps:"15",muscle:"Forearms",type:"Free Weight",how:"Sit on bench, forearm resting on thigh, palm up, dumbbell in hand. Let wrist drop fully, then curl upward squeezing at peak.",notes:"Full range — the stretch at the bottom is where forearm growth happens."},
     {name:"Reverse Dumbbell Curl",tier:"accessory",sets:3,reps:"12",muscle:"Forearms",type:"Free Weight",how:"Hold dumbbells with overhand grip (palms down). Curl up keeping wrists straight throughout. Lower slowly.",notes:"The pronated grip shifts the work from biceps to forearms and brachioradialis."},
     {name:"Farmer's Carry",tier:"accessory",sets:3,reps:"40s",muscle:"Forearms",type:"Free Weight",how:"Pick up a heavy dumbbell in each hand. Walk a set distance or for time keeping shoulders back, core tight, and grip firm. Set down with control.",notes:"One of the best all-around forearm and grip builders. Go heavier than you think."},
@@ -533,7 +534,7 @@ const CARDIO = {
 // ═══════════════════════════════════════════════════════════════════════════
 const GYM_TEMPLATES = [
   {id:"chest_back",   label:"Chest & Back",    icon:"⇅",color:"#e8654a",description:"3 chest + 3 back compounds · accessories",  compounds:{chest:3,back:3},             accessories:{chest:2,back:2}},
-  {id:"shoulders_arms",label:"Shoulders & Arms",icon:"◉",color:"#c47de8",description:"OHP · Delts · Biceps · Triceps",            compounds:{shoulders:2,biceps:1,triceps:1}, accessories:{shoulders:3,biceps:2,triceps:2}},
+  {id:"shoulders_arms",label:"Shoulders & Arms",icon:"◉",color:"#c47de8",description:"OHP · Delts · Biceps · Triceps · Forearms", compounds:{shoulders:2,biceps:1,triceps:1}, accessories:{shoulders:3,biceps:2,triceps:2,forearms:2}},
   {id:"legs",         label:"Legs",            icon:"⬇",color:"#7ec8a0",description:"Quads · Hams · Glutes · Calves",            compounds:{legs:3},                     accessories:{legs:4}},
   {id:"push",         label:"Push",            icon:"↑",color:"#e8c44a",description:"Chest · Shoulders · Triceps",               compounds:{chest:2,shoulders:1},        accessories:{chest:2,shoulders:2,triceps:2}},
   {id:"pull",         label:"Pull",            icon:"↓",color:"#4a9ce8",description:"Back · Biceps · Rear Delts",                compounds:{back:2},                     accessories:{back:3,biceps:3}},
@@ -614,6 +615,28 @@ const DEFAULT_STATE = {
 let STATE      = {...DEFAULT_STATE};
 let _saveTimer = null;
 let _sb        = null; // Supabase client
+let _dbLoaded  = false; // true only after a successful read from Supabase
+let _allowEmptySave = false; // set only by the explicit Reset button
+let _pendingSave = false;
+let _bannerKind = "";
+
+function showDbBanner(msg, retry, kind){
+  _bannerKind = kind || "";
+  let b = document.getElementById("db-banner");
+  if(!b){
+    b = document.createElement("div");
+    b.id = "db-banner";
+    b.style.cssText = "position:sticky;top:0;z-index:50;margin:0 0 12px;padding:12px 14px;border-radius:10px;background:#2a1511;border:1px solid rgba(232,100,74,.5);color:#ffb4a5;font-size:13px;line-height:1.5";
+    const app = document.getElementById("app");
+    app.insertBefore(b, app.firstChild);
+  }
+  b.innerHTML = msg + (retry ? ' <button onclick="retryLoad()" style="margin-left:6px;padding:4px 12px;border-radius:7px;border:1px solid rgba(232,100,74,.6);background:rgba(232,100,74,.15);color:#ffb4a5;font-size:13px;font-weight:600;cursor:pointer">Retry</button>' : "");
+  b.style.display = "block";
+}
+function hideDbBanner(kind){
+  const b = document.getElementById("db-banner");
+  if(b && (!kind || kind === _bannerKind)) b.style.display = "none";
+}
 
 function getSB(){
   if(_sb) return _sb;
@@ -642,13 +665,19 @@ async function loadFromDB(){
         cardioLog:     row.cardio_log      || [],
       };
     }
-  } catch(e){ console.warn("Load failed, using defaults", e); }
+    return true;
+  } catch(e){ console.warn("Load failed", e); return false; }
 }
 
 async function saveToDB(){
+  // Never write before we have successfully read what is already stored.
+  if(!_dbLoaded) return;
+  // Never overwrite stored data with an empty state (only the Reset button may).
+  const isEmpty = !Object.keys(STATE.weights).length && !Object.keys(STATE.prs).length && !STATE.history.length;
+  if(isEmpty && !_allowEmptySave) return;
   try{
     const sb = getSB();
-    await sb.from("gym_data").upsert({
+    const { error } = await sb.from("gym_data").upsert({
       id:              ROW_ID,
       gym:             STATE.gym,
       weights:         STATE.weights,
@@ -660,18 +689,33 @@ async function saveToDB(){
       cardio_log:      STATE.cardioLog,
       updated_at:      new Date().toISOString(),
     }, { onConflict: "id" });
-  } catch(e){ console.warn("Save failed", e); }
+    if(error) throw error;
+    _allowEmptySave = false;
+    hideDbBanner("save");
+  } catch(e){
+    console.warn("Save failed", e);
+    showDbBanner("⚠️ Couldn't save to the cloud — your latest changes may not be stored. Check your connection.", false, "save");
+  }
 }
 
 function save(){
   clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(()=>{ saveToDB(); }, 800);
+  _pendingSave = true;
+  _saveTimer = setTimeout(()=>{ _pendingSave = false; saveToDB(); }, 800);
 }
 
+// Flush a pending save right away when the app is backgrounded or closed (iPhone home-screen apps get suspended)
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState === "hidden" && _pendingSave){
+    clearTimeout(_saveTimer); _pendingSave = false; saveToDB();
+  }
+});
+window.addEventListener("pagehide", ()=>{
+  if(_pendingSave){ clearTimeout(_saveTimer); _pendingSave = false; saveToDB(); }
+});
+
 // Boot — wait for Supabase SDK then load data
-async function boot(){
-  await loadFromDB();
-  gym = STATE.gym;
+function sanitizePRs(){
   // Sanitize any PR weights stored as strings
   Object.keys(STATE.prs).forEach(name=>{
     const pr = STATE.prs[name];
@@ -684,7 +728,27 @@ async function boot(){
       }
     }
   });
+}
+async function boot(){
+  _dbLoaded = await loadFromDB();
+  if(!_dbLoaded){
+    showDbBanner("⚠️ Couldn't load your saved data, so nothing will be saved right now. This protects your history from being overwritten.", true, "load");
+  }
+  gym = STATE.gym;
+  sanitizePRs();
   setGym(STATE.gym);
+}
+async function retryLoad(){
+  const ok = await loadFromDB();
+  if(ok){
+    _dbLoaded = true;
+    hideDbBanner("load");
+    gym = STATE.gym;
+    sanitizePRs();
+    setGym(STATE.gym);
+  } else {
+    showDbBanner("⚠️ Still can't reach your saved data. Check your connection and tap Retry.", true, "load");
+  }
 }
 let tmpl = null;
 let gym  = "gym";   // overwritten once db loads
@@ -1467,6 +1531,7 @@ function confirmReset(){
     STATE.cardioLog=[];
     STATE.planWeek=1;
     STATE.planStartDate=new Date().toISOString().split("T")[0];
+    _allowEmptySave=true;
     saveToDB();
     renderProgress();
     populateChartSelect();
